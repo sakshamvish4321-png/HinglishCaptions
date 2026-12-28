@@ -1,0 +1,16 @@
+# Local SDK and machine-specific files
+local.properties
+*.jks
+*.keystore
+
+# Gradle and build outputs
+build/
+.gradle/
+.kotlin/
+app/build/
+HinglishCaptions-debug.apk
+
+# IDE metadata
+.idea/
+*.iml
+.DS_Store
