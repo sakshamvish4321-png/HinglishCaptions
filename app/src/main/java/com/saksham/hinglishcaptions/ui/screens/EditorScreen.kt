@@ -1,11 +1,13 @@
 package com.saksham.hinglishcaptions.ui.screens
 
+import android.content.Context
 import android.net.Uri
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -33,12 +36,15 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,11 +59,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -72,10 +83,31 @@ import com.saksham.hinglishcaptions.model.CaptionPosition
 import com.saksham.hinglishcaptions.model.CaptionPreset
 import com.saksham.hinglishcaptions.model.CaptionProjectState
 import com.saksham.hinglishcaptions.model.CaptionStyleConfig
+import com.saksham.hinglishcaptions.model.CaptionTemplate
+import com.saksham.hinglishcaptions.model.CaptionTemplates
+import com.saksham.hinglishcaptions.model.CaptionTextCase
 import com.saksham.hinglishcaptions.model.CaptionWord
 import com.saksham.hinglishcaptions.render.CaptionRenderer
 import com.saksham.hinglishcaptions.ui.theme.CaptionColors
 import kotlinx.coroutines.delay
+
+private enum class EditorPanel(val title: String) {
+    TEMPLATES("Templates"),
+    FONTS_CASE("Fonts & Case"),
+    GLOW_STYLE("Glow & Style")
+}
+
+private val SWATCH_COLORS = listOf(
+    0xFFFFE600L, // Yellow
+    0xFF00F5D4L, // Cyber Cyan
+    0xFF38BDF8L, // Sky Blue
+    0xFFFF2A85L, // Neon Pink
+    0xFF39FF14L, // Neon Green
+    0xFFA855F7L, // Purple
+    0xFFFB923CL, // Sunset Orange
+    0xFFE11D48L, // Crimson
+    0xFFFFFFFFL  // White
+)
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -89,9 +121,10 @@ fun EditorScreen(
     onGoToExport: () -> Unit
 ) {
     val context = LocalContext.current
+    val safeStyle = remember(style) { style.sanitized() }
     val hasRealVideo = project.video.uriString.isNotBlank()
-    val groups = remember(project.words, style.preset) {
-        CaptionRenderer.groupWordsForPreset(project.words, style.preset)
+    val groups = remember(project.words, safeStyle.preset) {
+        CaptionRenderer.groupWordsForPreset(project.words, safeStyle.preset)
     }
 
     val exoPlayer = remember(project.video.uriString) {
@@ -114,6 +147,7 @@ fun EditorScreen(
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var editingWord by remember { mutableStateOf<CaptionWord?>(null) }
     var addWordDialogOpen by remember { mutableStateOf(false) }
+    var activePanel by remember { mutableStateOf(EditorPanel.TEMPLATES) }
 
     val totalDurMs = remember(project.video.durationMs, project.words) {
         maxOf(project.video.durationMs, project.words.lastOrNull()?.endMs ?: 5_000L, 1_000L)
@@ -144,20 +178,20 @@ fun EditorScreen(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // 1. TOP: Video Preview + Live Synced Canvas Caption Overlay
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(280.dp)
+                .height(265.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
-                    .height(280.dp)
+                    .height(265.dp)
                     .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
                     .background(Color(0xFF101520))
             ) {
@@ -194,7 +228,8 @@ fun EditorScreen(
                             height = size.height.toInt(),
                             positionMs = currentPosMs,
                             groups = groups,
-                            style = style
+                            rawStyle = safeStyle,
+                            context = context
                         )
                     }
                 }
@@ -243,105 +278,75 @@ fun EditorScreen(
             valueRange = 0f..totalDurMs.toFloat()
         )
 
-        // 2. MIDDLE: Presets & Style Controls
-        Text("Caption Style Presets", fontWeight = FontWeight.SemiBold, color = CaptionColors.TextPrimary)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CaptionPreset.entries.forEach { preset ->
-                FilterChip(
-                    selected = style.preset == preset,
-                    onClick = { onUpdateStyle { it.copy(preset = preset) } },
-                    label = { Text(preset.title) }
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            CaptionFontStyle.entries.forEach { font ->
-                FilterChip(
-                    selected = style.fontStyle == font,
-                    onClick = { onUpdateStyle { it.copy(fontStyle = font) } },
-                    label = { Text(font.label) }
-                )
-            }
-        }
-
+        // 2. MIDDLE: Panel Switcher + Export Shortcut
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text("Size (${style.fontSizeSp.toInt()})", color = CaptionColors.TextSecondary, fontSize = 13.sp)
-            Slider(
-                value = style.fontSizeSp,
-                onValueChange = { sz -> onUpdateStyle { it.copy(fontSizeSp = sz) } },
-                valueRange = 22f..54f,
-                modifier = Modifier.weight(1f).padding(horizontal = 12.dp)
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CaptionPosition.entries.forEach { pos ->
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                EditorPanel.entries.forEach { panel ->
+                    val label = when (panel) {
+                        EditorPanel.TEMPLATES -> "Templates (${CaptionTemplates.all.size})"
+                        EditorPanel.FONTS_CASE -> "Fonts & Case"
+                        EditorPanel.GLOW_STYLE -> "Glow & Style"
+                    }
                     FilterChip(
-                        selected = style.position == pos,
-                        onClick = { onUpdateStyle { it.copy(position = pos) } },
-                        label = { Text(pos.label, fontSize = 12.sp) }
+                        selected = activePanel == panel,
+                        onClick = { activePanel = panel },
+                        label = { Text(label, fontSize = 12.sp) }
                     )
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Emoji", color = CaptionColors.TextSecondary, fontSize = 12.sp)
-                Switch(
-                    checked = style.emojiEnabled,
-                    onCheckedChange = { enabled -> onUpdateStyle { it.copy(emojiEnabled = enabled) } }
-                )
-            }
-        }
-
-        // Highlight / Box Color Swatches
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Highlight:", color = CaptionColors.TextSecondary, fontSize = 12.sp)
-            listOf(0xFFFFE600L, 0xFF38BDF8L, 0xFFFF4D6DL, 0xFF22C55EL, 0xFFFFFFFFL).forEach { hex ->
-                Box(
-                    modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
-                        .background(Color(hex))
-                        .clickable {
-                            onUpdateStyle {
-                                if (it.preset == CaptionPreset.LINE_BOX) it.copy(boxColorHex = hex)
-                                else it.copy(highlightColorHex = hex)
-                            }
-                        }
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
             Button(
                 onClick = onGoToExport,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = CaptionColors.AccentYellow,
                     contentColor = Color.Black
-                )
+                ),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text("Export ->", fontWeight = FontWeight.Bold)
+                Text("Export ->", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+
+        // Panel Content
+        Card(
+            colors = CardDefaults.cardColors(containerColor = CaptionColors.Card),
+            border = BorderStroke(1.dp, CaptionColors.CardBorder),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                when (activePanel) {
+                    EditorPanel.TEMPLATES -> TemplatesPanel(
+                        style = safeStyle,
+                        context = context,
+                        onSelectTemplate = { tpl ->
+                            onUpdateStyle { tpl.style.copy(activeTemplateId = tpl.id) }
+                        }
+                    )
+
+                    EditorPanel.FONTS_CASE -> FontsAndCasePanel(
+                        style = safeStyle,
+                        context = context,
+                        onUpdateStyle = onUpdateStyle
+                    )
+
+                    EditorPanel.GLOW_STYLE -> GlowAndStylePanel(
+                        style = safeStyle,
+                        onUpdateStyle = onUpdateStyle
+                    )
+                }
             }
         }
 
@@ -375,7 +380,7 @@ fun EditorScreen(
             ) {
                 items(project.words, key = { it.id }) { item ->
                     val active = currentPosMs in item.startMs..item.endMs
-                    androidx.compose.material3.Surface(
+                    Surface(
                         color = if (active) CaptionColors.AccentYellow else CaptionColors.Card,
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(
@@ -495,5 +500,384 @@ fun EditorScreen(
                 TextButton(onClick = { addWordDialogOpen = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun TemplatesPanel(
+    style: CaptionStyleConfig,
+    context: Context,
+    onSelectTemplate: (CaptionTemplate) -> Unit
+) {
+    var selectedCategory by remember { mutableStateOf("All") }
+    val filtered = remember(selectedCategory) {
+        if (selectedCategory == "All") CaptionTemplates.all
+        else CaptionTemplates.all.filter { it.category == selectedCategory }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        CaptionTemplates.categories.forEach { cat ->
+            FilterChip(
+                selected = selectedCategory == cat,
+                onClick = { selectedCategory = cat },
+                label = { Text(cat, fontSize = 11.sp) }
+            )
+        }
+    }
+
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(filtered, key = { it.id }) { tpl ->
+            val selected = style.activeTemplateId == tpl.id
+            val fontFamily = remember(tpl.style.fontStyle) {
+                FontFamily(CaptionRenderer.resolveTypeface(tpl.style.fontStyle, context))
+            }
+            val sampleWord = remember(tpl.style.textCase) {
+                CaptionRenderer.applyTextCase("Mast", tpl.style.textCase, true)
+            }
+            val glowShadow = if (tpl.style.glowEnabled) {
+                Shadow(
+                    color = Color(tpl.style.glowColorHex),
+                    offset = Offset.Zero,
+                    blurRadius = 16f
+                )
+            } else {
+                Shadow(color = Color.Black, offset = Offset(2f, 2f), blurRadius = 4f)
+            }
+
+            Surface(
+                color = CaptionColors.Bg,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) CaptionColors.AccentYellow else CaptionColors.CardBorder
+                ),
+                modifier = Modifier
+                    .width(136.dp)
+                    .clickable { onSelectTemplate(tpl) }
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (tpl.style.preset == CaptionPreset.LINE_BOX ||
+                                    tpl.style.preset == CaptionPreset.FULL_PILL_BAR
+                                ) {
+                                    Color(tpl.style.boxColorHex).copy(alpha = 0.85f)
+                                } else {
+                                    Color(0xFF141A29)
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = sampleWord,
+                            style = TextStyle(
+                                fontFamily = fontFamily,
+                                fontSize = 18.sp,
+                                color = Color(tpl.style.highlightColorHex),
+                                shadow = glowShadow
+                            ),
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = tpl.name,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        color = if (selected) CaptionColors.AccentYellow else CaptionColors.TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = tpl.tagline,
+                        fontSize = 10.sp,
+                        color = CaptionColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FontsAndCasePanel(
+    style: CaptionStyleConfig,
+    context: Context,
+    onUpdateStyle: ((CaptionStyleConfig) -> CaptionStyleConfig) -> Unit
+) {
+    Text("Text Case", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = CaptionColors.TextPrimary)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        CaptionTextCase.entries.forEach { tc ->
+            FilterChip(
+                selected = style.textCase == tc,
+                onClick = { onUpdateStyle { it.copy(textCase = tc, activeTemplateId = "") } },
+                label = { Text("${tc.label} (${tc.badge})", fontSize = 11.sp) }
+            )
+        }
+    }
+
+    var fontCategory by remember { mutableStateOf("All") }
+    val categories = remember { listOf("All", "Viral", "Tall", "Playful", "Script", "Tech", "Clean", "Editorial") }
+    val fonts = remember(fontCategory) {
+        if (fontCategory == "All") CaptionFontStyle.entries
+        else CaptionFontStyle.entries.filter { it.category == fontCategory }
+    }
+
+    Text(
+        text = "Font Style (${CaptionFontStyle.entries.size} fonts)",
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        color = CaptionColors.TextPrimary
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        categories.forEach { cat ->
+            FilterChip(
+                selected = fontCategory == cat,
+                onClick = { fontCategory = cat },
+                label = { Text(cat, fontSize = 11.sp) }
+            )
+        }
+    }
+
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(fonts, key = { it.name }) { font ->
+            val selected = style.fontStyle == font
+            val fontFamily = remember(font) {
+                FontFamily(CaptionRenderer.resolveTypeface(font, context))
+            }
+            Surface(
+                color = CaptionColors.Bg,
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) CaptionColors.AccentYellow else CaptionColors.CardBorder
+                ),
+                modifier = Modifier
+                    .width(114.dp)
+                    .clickable { onUpdateStyle { it.copy(fontStyle = font, activeTemplateId = "") } }
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Bhai!",
+                        fontFamily = fontFamily,
+                        fontSize = 18.sp,
+                        color = if (selected) CaptionColors.AccentYellow else CaptionColors.TextPrimary,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = font.label,
+                        fontSize = 11.sp,
+                        color = CaptionColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlowAndStylePanel(
+    style: CaptionStyleConfig,
+    onUpdateStyle: ((CaptionStyleConfig) -> CaptionStyleConfig) -> Unit
+) {
+    Text("Animation Preset (${CaptionPreset.entries.size})", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = CaptionColors.TextPrimary)
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(CaptionPreset.entries, key = { it.name }) { preset ->
+            FilterChip(
+                selected = style.preset == preset,
+                onClick = { onUpdateStyle { it.copy(preset = preset, activeTemplateId = "") } },
+                label = { Text(preset.title, fontSize = 12.sp) }
+            )
+        }
+    }
+
+    // Text Glow Controls
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text("Text Glow", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = CaptionColors.TextPrimary)
+            Text("Neon halo behind caption text", fontSize = 11.sp, color = CaptionColors.TextSecondary)
+        }
+        Switch(
+            checked = style.glowEnabled,
+            onCheckedChange = { enabled ->
+                onUpdateStyle { it.copy(glowEnabled = enabled, activeTemplateId = "") }
+            }
+        )
+    }
+
+    if (style.glowEnabled) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Glow (${style.glowRadius.toInt()})", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+            Slider(
+                value = style.glowRadius,
+                onValueChange = { r -> onUpdateStyle { it.copy(glowRadius = r, activeTemplateId = "") } },
+                valueRange = 6f..36f,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 10.dp)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Glow Color:", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+            SWATCH_COLORS.forEach { hex ->
+                val selected = style.glowColorHex == hex
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(Color(hex))
+                        .border(
+                            width = if (selected) 2.5.dp else 1.dp,
+                            color = if (selected) CaptionColors.TextPrimary else CaptionColors.CardBorder,
+                            shape = CircleShape
+                        )
+                        .clickable { onUpdateStyle { it.copy(glowColorHex = hex, activeTemplateId = "") } }
+                )
+            }
+        }
+    }
+
+    // Highlight / Box Color Swatches
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val colorLabel = if (style.preset == CaptionPreset.LINE_BOX || style.preset == CaptionPreset.FULL_PILL_BAR) {
+            "Box Color:"
+        } else {
+            "Highlight:"
+        }
+        Text(colorLabel, color = CaptionColors.TextSecondary, fontSize = 12.sp)
+        SWATCH_COLORS.forEach { hex ->
+            val isBox = style.preset == CaptionPreset.LINE_BOX || style.preset == CaptionPreset.FULL_PILL_BAR
+            val selected = if (isBox) style.boxColorHex == hex else style.highlightColorHex == hex
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color(hex))
+                    .border(
+                        width = if (selected) 2.5.dp else 1.dp,
+                        color = if (selected) CaptionColors.TextPrimary else CaptionColors.CardBorder,
+                        shape = CircleShape
+                    )
+                    .clickable {
+                        onUpdateStyle {
+                            if (isBox) it.copy(boxColorHex = hex, activeTemplateId = "")
+                            else it.copy(highlightColorHex = hex, activeTemplateId = "")
+                        }
+                    }
+            )
+        }
+    }
+
+    // Size Slider
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Size (${style.fontSizeSp.toInt()})", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+        Slider(
+            value = style.fontSizeSp,
+            onValueChange = { sz -> onUpdateStyle { it.copy(fontSizeSp = sz, activeTemplateId = "") } },
+            valueRange = 20f..56f,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp)
+        )
+    }
+
+    // Position + Emoji + Outline
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CaptionPosition.entries.forEach { pos ->
+                FilterChip(
+                    selected = style.position == pos,
+                    onClick = { onUpdateStyle { it.copy(position = pos) } },
+                    label = { Text(pos.label, fontSize = 11.sp) }
+                )
+            }
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Emoji", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+            Switch(
+                checked = style.emojiEnabled,
+                onCheckedChange = { enabled -> onUpdateStyle { it.copy(emojiEnabled = enabled) } }
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Outline", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+            Switch(
+                checked = style.strokeEnabled,
+                onCheckedChange = { enabled ->
+                    onUpdateStyle { it.copy(strokeEnabled = enabled, activeTemplateId = "") }
+                }
+            )
+        }
     }
 }

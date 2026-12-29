@@ -68,10 +68,14 @@ object ChunkMerger {
         "jaldi" to "⚡"
     )
 
+    fun emojiForWord(word: String): String? {
+        val clean = word.lowercase().trim(',', '.', '!', '?', '"', '\'')
+        return emojiHints[clean]
+    }
+
     fun decorateWordForDisplay(word: String, emojiEnabled: Boolean): String {
         if (!emojiEnabled) return word
-        val clean = word.lowercase().trim(',', '.', '!', '?', '"', '\'')
-        val emoji = emojiHints[clean] ?: return word
+        val emoji = emojiForWord(word) ?: return word
         return "$word $emoji"
     }
 }

@@ -1,10 +1,15 @@
 package com.saksham.hinglishcaptions
 
+import com.google.gson.Gson
 import com.saksham.hinglishcaptions.ai.CaptionAiClient
 import com.saksham.hinglishcaptions.ai.ChunkMerger
 import com.saksham.hinglishcaptions.audio.AudioExtractor
 import com.saksham.hinglishcaptions.model.AudioChunkInfo
+import com.saksham.hinglishcaptions.model.CaptionFontStyle
 import com.saksham.hinglishcaptions.model.CaptionPreset
+import com.saksham.hinglishcaptions.model.CaptionStyleConfig
+import com.saksham.hinglishcaptions.model.CaptionTemplates
+import com.saksham.hinglishcaptions.model.CaptionTextCase
 import com.saksham.hinglishcaptions.model.CaptionWord
 import com.saksham.hinglishcaptions.render.CaptionRenderer
 import org.junit.Assert.assertEquals
@@ -123,5 +128,33 @@ class CaptionCoreTest {
 
         assertTrue(ChunkMerger.decorateWordForDisplay("video", true).contains("🎬"))
         assertEquals("video", ChunkMerger.decorateWordForDisplay("video", false))
+    }
+
+    @Test
+    fun textCaseChangerFormatsWordsAndPreservesEmoji() {
+        assertEquals("aAj", CaptionRenderer.applyTextCase("aAj", CaptionTextCase.ORIGINAL, true))
+        assertEquals("BHAI", CaptionRenderer.applyTextCase("bhai", CaptionTextCase.UPPERCASE, false))
+        assertEquals("bhai", CaptionRenderer.applyTextCase("BHAI", CaptionTextCase.LOWERCASE, true))
+        assertEquals("Video", CaptionRenderer.applyTextCase("vIDEO", CaptionTextCase.TITLE_CASE, false))
+        assertEquals("Aaj", CaptionRenderer.applyTextCase("aaj", CaptionTextCase.SENTENCE_CASE, true))
+        assertEquals("hum", CaptionRenderer.applyTextCase("HUM", CaptionTextCase.SENTENCE_CASE, false))
+
+        assertEquals("FIRE 🔥", CaptionRenderer.formatWordForDisplay("fire", CaptionTextCase.UPPERCASE, true, true))
+        assertEquals("fire 🔥", CaptionRenderer.formatWordForDisplay("FIRE", CaptionTextCase.LOWERCASE, false, true))
+    }
+
+    @Test
+    fun templatesAndFontsLibraryIsCompleteAndLegacyJsonSafe() {
+        assertTrue(CaptionTemplates.all.size >= 30)
+        assertEquals(CaptionTemplates.all.size, CaptionTemplates.all.map { it.id }.distinct().size)
+        assertTrue(CaptionFontStyle.entries.size >= 25)
+        assertTrue(CaptionPreset.entries.size >= 10)
+
+        // Simulate loading a v1.0.0 JSON config without v1.1.0 fields
+        val legacyJson = """{"preset":"BOLD_BOUNCE","fontStyle":"SANS_BOLD","fontSizeSp":34.0}"""
+        val decoded = Gson().fromJson(legacyJson, CaptionStyleConfig::class.java).sanitized()
+        assertEquals(CaptionTextCase.ORIGINAL, decoded.textCase)
+        assertEquals(CaptionPreset.BOLD_BOUNCE, decoded.preset)
+        assertEquals(0xFFFFE600L, decoded.glowColorHex)
     }
 }

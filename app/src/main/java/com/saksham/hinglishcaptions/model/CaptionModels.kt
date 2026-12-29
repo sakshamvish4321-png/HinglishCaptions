@@ -2,17 +2,62 @@ package com.saksham.hinglishcaptions.model
 
 import java.util.UUID
 
-enum class CaptionPreset(val title: String, val subtitle: String) {
-    BOLD_BOUNCE("Bold Bounce", "Bold white + yellow pop"),
-    LINE_BOX("2-3 Word Box", "2–3 words + pill highlight"),
-    BIG_CENTER_POP("Big Center Pop", "Single punchy center word")
+enum class CaptionPreset(
+    val title: String,
+    val subtitle: String,
+    val maxWordsPerGroup: Int
+) {
+    BOLD_BOUNCE("Bold Bounce", "Bold white + yellow pop", 4),
+    LINE_BOX("2-3 Word Box", "2–3 words + pill highlight", 3),
+    BIG_CENTER_POP("Big Center Pop", "Single punchy center word", 1),
+    FULL_PILL_BAR("Pill Banner", "Rounded pill behind whole line", 4),
+    KARAOKE_FLOW("Karaoke Flow", "Progressive spoken highlight", 4),
+    UNDERLINE_ACCENT("Underline Pop", "Accent bar under active word", 4),
+    NEON_OUTLINE("Neon Outline", "Hollow fill + glowing border", 3),
+    WORD_SPOTLIGHT("Spotlight", "Dimmed rest + active zoom", 4),
+    DOUBLE_STACK("2-Word Stack", "Fast 2-word viral rhythm", 2),
+    SUBTITLE_CINEMA("Cinema Strip", "Classic wide subtitle bar", 6)
 }
 
-enum class CaptionFontStyle(val label: String) {
-    SANS_BOLD("Bold Sans"),
-    CONDENSED("Condensed"),
-    ROUNDED("Rounded"),
-    SERIF("Editorial")
+enum class CaptionFontStyle(
+    val label: String,
+    val assetFile: String? = null,
+    val variationWeight: Int? = null,
+    val category: String = "Bold"
+) {
+    SANS_BOLD("Bold Sans", null, null, "Clean"),
+    CONDENSED("Condensed", null, null, "Tall"),
+    ROUNDED("Rounded", null, null, "Clean"),
+    SERIF("Editorial", "PlayfairDisplay-Bold.ttf", 800, "Editorial"),
+    POPPINS_BLACK("Poppins Black", "Poppins-Black.ttf", null, "Viral"),
+    MONTSERRAT_BLACK("Montserrat", "Montserrat-Black.ttf", 900, "Viral"),
+    BEBAS_NEUE("Bebas Neue", "BebasNeue-Regular.ttf", null, "Tall"),
+    ANTON("Anton Impact", "Anton-Regular.ttf", null, "Viral"),
+    OSWALD_BOLD("Oswald Bold", "Oswald-Bold.ttf", 700, "Tall"),
+    TEKO_BOLD("Teko Bold", "Teko-Bold.ttf", 700, "Tall"),
+    BANGERS("Bangers Comic", "Bangers-Regular.ttf", null, "Playful"),
+    LUCKIEST_GUY("Luckiest Guy", "LuckiestGuy-Regular.ttf", null, "Playful"),
+    TITAN_ONE("Titan Bubble", "TitanOne-Regular.ttf", null, "Playful"),
+    PERMANENT_MARKER("Marker", "PermanentMarker-Regular.ttf", null, "Script"),
+    PACIFICO("Pacifico Brush", "Pacifico-Regular.ttf", null, "Script"),
+    LOBSTER("Retro Lobster", "Lobster-Regular.ttf", null, "Script"),
+    CAVEAT_BOLD("Caveat Notes", "Caveat-Bold.ttf", 700, "Script"),
+    SATISFY("Satisfy Flow", "Satisfy-Regular.ttf", null, "Script"),
+    RIGHTEOUS("Righteous", "Righteous-Regular.ttf", null, "Tech"),
+    RUSSO_ONE("Russo One", "RussoOne-Regular.ttf", null, "Tech"),
+    AUDIOWIDE("Audiowide", "Audiowide-Regular.ttf", null, "Tech"),
+    BLACK_OPS("Black Ops", "BlackOpsOne-Regular.ttf", null, "Tech"),
+    PRESS_START("Pixel 8-Bit", "PressStart2P-Regular.ttf", null, "Tech"),
+    RUBIK_GLITCH("Glitch", "RubikGlitch-Regular.ttf", null, "Tech"),
+    MONO_TYPE("Typewriter", "JetBrainsMono-Bold.ttf", 700, "Tech")
+}
+
+enum class CaptionTextCase(val label: String, val badge: String) {
+    ORIGINAL("Original", "Aa"),
+    UPPERCASE("UPPER", "AA"),
+    LOWERCASE("lower", "aa"),
+    TITLE_CASE("Title", "Aa Bb"),
+    SENTENCE_CASE("Sentence", "Abc")
 }
 
 enum class CaptionPosition(val label: String, val verticalFraction: Float) {
@@ -44,8 +89,37 @@ data class CaptionStyleConfig(
     val highlightColorHex: Long = 0xFFFFE600,
     val boxColorHex: Long = 0xFFE11D48,
     val position: CaptionPosition = CaptionPosition.BOTTOM,
-    val emojiEnabled: Boolean = true
-)
+    val emojiEnabled: Boolean = true,
+    val textCase: CaptionTextCase = CaptionTextCase.ORIGINAL,
+    val glowEnabled: Boolean = false,
+    val glowColorHex: Long = 0xFFFFE600,
+    val glowRadius: Float = 18f,
+    val strokeEnabled: Boolean = true,
+    val strokeColorHex: Long = 0xFF000000,
+    val activeTemplateId: String = ""
+) {
+    /**
+     * Guards against null fields when deserializing v1.0.0 JSON with Gson.
+     */
+    @Suppress("SENSELESS_COMPARISON")
+    fun sanitized(): CaptionStyleConfig = CaptionStyleConfig(
+        preset = if (preset != null) preset else CaptionPreset.BOLD_BOUNCE,
+        fontStyle = if (fontStyle != null) fontStyle else CaptionFontStyle.SANS_BOLD,
+        fontSizeSp = if (fontSizeSp > 0f) fontSizeSp.coerceIn(18f, 64f) else 34f,
+        primaryColorHex = if (primaryColorHex != 0L) primaryColorHex else 0xFFFFFFFF,
+        highlightColorHex = if (highlightColorHex != 0L) highlightColorHex else 0xFFFFE600,
+        boxColorHex = if (boxColorHex != 0L) boxColorHex else 0xFFE11D48,
+        position = if (position != null) position else CaptionPosition.BOTTOM,
+        emojiEnabled = emojiEnabled,
+        textCase = if (textCase != null) textCase else CaptionTextCase.ORIGINAL,
+        glowEnabled = glowEnabled,
+        glowColorHex = if (glowColorHex != 0L) glowColorHex else 0xFFFFE600,
+        glowRadius = if (glowRadius > 0f) glowRadius.coerceIn(4f, 40f) else 18f,
+        strokeEnabled = strokeEnabled,
+        strokeColorHex = if (strokeColorHex != 0L) strokeColorHex else 0xFF000000,
+        activeTemplateId = activeTemplateId.orEmpty()
+    )
+}
 
 data class AiSettings(
     val provider: AiProviderType = AiProviderType.GEMINI,

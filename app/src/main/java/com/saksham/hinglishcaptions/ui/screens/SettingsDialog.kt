@@ -36,6 +36,7 @@ fun SettingsDialog(
     testStatus: String,
     onTest: (AiSettings, String) -> Unit,
     onSave: (AiSettings, String) -> Unit,
+    onOpenAbout: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var provider by remember { mutableStateOf(currentSettings.provider) }
@@ -140,6 +141,9 @@ fun SettingsDialog(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     OutlinedButton(onClick = { onTest(buildSettings(), activeKey) }) {
                         Text("Test Key")
+                    }
+                    TextButton(onClick = onOpenAbout) {
+                        Text("About Us · v1.1.0", color = CaptionColors.AccentCyan)
                     }
                 }
                 if (testStatus.isNotBlank()) {

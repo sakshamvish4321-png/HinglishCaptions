@@ -167,7 +167,8 @@ class CaptionExportService : Service() {
                     height = videoH,
                     positionMs = posMs,
                     groups = groups,
-                    style = payload.style
+                    rawStyle = payload.style,
+                    context = this@CaptionExportService
                 )
                 return bmp
             }

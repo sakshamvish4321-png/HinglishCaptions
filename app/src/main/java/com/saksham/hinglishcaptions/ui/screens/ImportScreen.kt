@@ -45,6 +45,7 @@ fun ImportScreen(
     onPickVideo: () -> Unit,
     onGenerateCaptions: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
     onOpenDemo: () -> Unit
 ) {
     val hasVideo = project.video.uriString.isNotBlank()
@@ -283,6 +284,16 @@ fun ImportScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("Try Instant Hinglish Editor Demo (No API Needed)")
+        }
+        androidx.compose.material3.TextButton(
+            onClick = onOpenAbout,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        ) {
+            Text(
+                text = "@credit saksham17ishere · Follow on Instagram · v1.1.0",
+                fontSize = 12.sp,
+                color = CaptionColors.TextSecondary
+            )
         }
     }
 }

@@ -18,6 +18,7 @@ import com.saksham.hinglishcaptions.model.CaptionPosition
 import com.saksham.hinglishcaptions.model.CaptionPreset
 import com.saksham.hinglishcaptions.model.CaptionProjectState
 import com.saksham.hinglishcaptions.model.CaptionStyleConfig
+import com.saksham.hinglishcaptions.model.CaptionTextCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,7 +73,15 @@ class SettingsRepository(context: Context) {
             boxColorHex = prefs[P_BOX_COLOR] ?: 0xFFE11D48,
             position = CaptionPosition.entries.firstOrNull { it.name == prefs[P_POS] }
                 ?: CaptionPosition.BOTTOM,
-            emojiEnabled = prefs[P_EMOJI] ?: true
+            emojiEnabled = prefs[P_EMOJI] ?: true,
+            textCase = CaptionTextCase.entries.firstOrNull { it.name == prefs[P_CASE] }
+                ?: CaptionTextCase.ORIGINAL,
+            glowEnabled = prefs[P_GLOW_ENABLED] ?: false,
+            glowColorHex = prefs[P_GLOW_COLOR] ?: 0xFFFFE600,
+            glowRadius = prefs[P_GLOW_RADIUS] ?: 18f,
+            strokeEnabled = prefs[P_STROKE_ENABLED] ?: true,
+            strokeColorHex = prefs[P_STROKE_COLOR] ?: 0xFF000000,
+            activeTemplateId = prefs[P_TEMPLATE_ID].orEmpty()
         )
     }
 
@@ -97,6 +106,13 @@ class SettingsRepository(context: Context) {
             prefs[P_BOX_COLOR] = style.boxColorHex
             prefs[P_POS] = style.position.name
             prefs[P_EMOJI] = style.emojiEnabled
+            prefs[P_CASE] = style.textCase.name
+            prefs[P_GLOW_ENABLED] = style.glowEnabled
+            prefs[P_GLOW_COLOR] = style.glowColorHex
+            prefs[P_GLOW_RADIUS] = style.glowRadius.coerceIn(4f, 40f)
+            prefs[P_STROKE_ENABLED] = style.strokeEnabled
+            prefs[P_STROKE_COLOR] = style.strokeColorHex
+            prefs[P_TEMPLATE_ID] = style.activeTemplateId
         }
     }
 
@@ -130,7 +146,8 @@ class SettingsRepository(context: Context) {
     fun loadProjectState(): CaptionProjectState? {
         if (!projectFile.exists()) return null
         return runCatching {
-            gson.fromJson(projectFile.readText(), CaptionProjectState::class.java)
+            val loaded = gson.fromJson(projectFile.readText(), CaptionProjectState::class.java)
+            loaded?.copy(style = loaded.style.sanitized())
         }.getOrNull()
     }
 
@@ -175,5 +192,12 @@ class SettingsRepository(context: Context) {
         private val P_BOX_COLOR = longPreferencesKey("style_box_color")
         private val P_POS = stringPreferencesKey("style_position")
         private val P_EMOJI = booleanPreferencesKey("style_emoji")
+        private val P_CASE = stringPreferencesKey("style_case")
+        private val P_GLOW_ENABLED = booleanPreferencesKey("style_glow_enabled")
+        private val P_GLOW_COLOR = longPreferencesKey("style_glow_color")
+        private val P_GLOW_RADIUS = floatPreferencesKey("style_glow_radius")
+        private val P_STROKE_ENABLED = booleanPreferencesKey("style_stroke_enabled")
+        private val P_STROKE_COLOR = longPreferencesKey("style_stroke_color")
+        private val P_TEMPLATE_ID = stringPreferencesKey("style_template_id")
     }
 }

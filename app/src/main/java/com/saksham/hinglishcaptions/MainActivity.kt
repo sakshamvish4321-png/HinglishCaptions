@@ -10,10 +10,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -29,11 +32,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.saksham.hinglishcaptions.model.AiProviderType
+import com.saksham.hinglishcaptions.ui.screens.AboutUsDialog
 import com.saksham.hinglishcaptions.ui.screens.EditorScreen
 import com.saksham.hinglishcaptions.ui.screens.ExportScreen
 import com.saksham.hinglishcaptions.ui.screens.ImportScreen
@@ -83,6 +90,12 @@ class MainActivity : ComponentActivity() {
             val apiTestStatus by viewModel.apiTestStatus.collectAsState()
 
             var showSettings by remember { mutableStateOf(false) }
+            var showAboutUs by remember { mutableStateOf(false) }
+            val appVersion = remember {
+                runCatching {
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
+                }.getOrDefault("1.1.0")
+            }
             val hasActiveKey = when (aiSettings.provider) {
                 AiProviderType.GEMINI -> geminiKey.isNotBlank()
                 AiProviderType.OPENAI_COMPATIBLE -> customKey.isNotBlank()
@@ -96,13 +109,31 @@ class MainActivity : ComponentActivity() {
                         Column {
                             TopAppBar(
                                 title = {
-                                    Text(
-                                        text = "HinglishCaptions",
-                                        fontWeight = FontWeight.Bold,
-                                        color = CaptionColors.TextPrimary
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "HinglishCaptions",
+                                            fontWeight = FontWeight.Bold,
+                                            color = CaptionColors.TextPrimary
+                                        )
+                                        Text(
+                                            text = "v$appVersion",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = CaptionColors.AccentCyan
+                                        )
+                                    }
                                 },
                                 actions = {
+                                    IconButton(onClick = { showAboutUs = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.Info,
+                                            contentDescription = "About Us",
+                                            tint = CaptionColors.AccentCyan
+                                        )
+                                    }
                                     IconButton(onClick = { showSettings = true }) {
                                         Icon(
                                             imageVector = Icons.Default.Settings,
@@ -150,6 +181,7 @@ class MainActivity : ComponentActivity() {
                                 onPickVideo = { pickVideoLauncher.launch(arrayOf("video/*")) },
                                 onGenerateCaptions = { viewModel.startOrResumeTranscription() },
                                 onOpenSettings = { showSettings = true },
+                                onOpenAbout = { showAboutUs = true },
                                 onOpenDemo = { viewModel.loadSampleDemoProject() }
                             )
 
@@ -184,7 +216,18 @@ class MainActivity : ComponentActivity() {
                         testStatus = apiTestStatus,
                         onTest = { cfg, key -> viewModel.testCurrentApiKey(cfg, key) },
                         onSave = { cfg, key -> viewModel.saveAiSettings(cfg, key) },
+                        onOpenAbout = {
+                            showSettings = false
+                            showAboutUs = true
+                        },
                         onDismiss = { showSettings = false }
+                    )
+                }
+
+                if (showAboutUs) {
+                    AboutUsDialog(
+                        versionName = appVersion,
+                        onDismiss = { showAboutUs = false }
                     )
                 }
             }
