@@ -18,6 +18,7 @@ import com.saksham.hinglishcaptions.model.CaptionPosition
 import com.saksham.hinglishcaptions.model.CaptionPreset
 import com.saksham.hinglishcaptions.model.CaptionProjectState
 import com.saksham.hinglishcaptions.model.CaptionStyleConfig
+import com.saksham.hinglishcaptions.model.CaptionTextAlign
 import com.saksham.hinglishcaptions.model.CaptionTextCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +63,8 @@ class SettingsRepository(context: Context) {
     }
 
     val styleConfigFlow: Flow<CaptionStyleConfig> = appContext.settingsDataStore.data.map { prefs ->
+        val pos = CaptionPosition.entries.firstOrNull { it.name == prefs[P_POS] }
+            ?: CaptionPosition.BOTTOM
         CaptionStyleConfig(
             preset = CaptionPreset.entries.firstOrNull { it.name == prefs[P_PRESET] }
                 ?: CaptionPreset.BOLD_BOUNCE,
@@ -71,8 +74,11 @@ class SettingsRepository(context: Context) {
             primaryColorHex = prefs[P_PRIMARY_COLOR] ?: 0xFFFFFFFF,
             highlightColorHex = prefs[P_HIGHLIGHT_COLOR] ?: 0xFFFFE600,
             boxColorHex = prefs[P_BOX_COLOR] ?: 0xFFE11D48,
-            position = CaptionPosition.entries.firstOrNull { it.name == prefs[P_POS] }
-                ?: CaptionPosition.BOTTOM,
+            position = pos,
+            positionX = (prefs[P_POS_X] ?: 0.50f).coerceIn(0.05f, 0.95f),
+            positionY = (prefs[P_POS_Y] ?: pos.verticalFraction).coerceIn(0.05f, 0.95f),
+            textAlign = CaptionTextAlign.entries.firstOrNull { it.name == prefs[P_TEXT_ALIGN] }
+                ?: CaptionTextAlign.CENTER,
             emojiEnabled = prefs[P_EMOJI] ?: true,
             textCase = CaptionTextCase.entries.firstOrNull { it.name == prefs[P_CASE] }
                 ?: CaptionTextCase.ORIGINAL,
@@ -105,6 +111,9 @@ class SettingsRepository(context: Context) {
             prefs[P_HIGHLIGHT_COLOR] = style.highlightColorHex
             prefs[P_BOX_COLOR] = style.boxColorHex
             prefs[P_POS] = style.position.name
+            prefs[P_POS_X] = style.positionX.coerceIn(0.05f, 0.95f)
+            prefs[P_POS_Y] = style.positionY.coerceIn(0.05f, 0.95f)
+            prefs[P_TEXT_ALIGN] = style.textAlign.name
             prefs[P_EMOJI] = style.emojiEnabled
             prefs[P_CASE] = style.textCase.name
             prefs[P_GLOW_ENABLED] = style.glowEnabled
@@ -191,6 +200,9 @@ class SettingsRepository(context: Context) {
         private val P_HIGHLIGHT_COLOR = longPreferencesKey("style_highlight_color")
         private val P_BOX_COLOR = longPreferencesKey("style_box_color")
         private val P_POS = stringPreferencesKey("style_position")
+        private val P_POS_X = floatPreferencesKey("style_position_x")
+        private val P_POS_Y = floatPreferencesKey("style_position_y")
+        private val P_TEXT_ALIGN = stringPreferencesKey("style_text_align")
         private val P_EMOJI = booleanPreferencesKey("style_emoji")
         private val P_CASE = stringPreferencesKey("style_case")
         private val P_GLOW_ENABLED = booleanPreferencesKey("style_glow_enabled")

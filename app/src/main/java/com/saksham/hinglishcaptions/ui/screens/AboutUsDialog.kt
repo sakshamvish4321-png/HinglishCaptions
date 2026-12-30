@@ -153,10 +153,10 @@ fun AboutUsDialog(
                             color = CaptionColors.AccentCyan,
                             fontSize = 13.sp
                         )
-                        Text("• 25 stylish caption font families", fontSize = 12.sp, color = CaptionColors.TextSecondary)
-                        Text("• Text Case Changer (UPPER, lower, Title, Sentence)", fontSize = 12.sp, color = CaptionColors.TextSecondary)
-                        Text("• Neon Text Glow with custom colors & intensity", fontSize = 12.sp, color = CaptionColors.TextSecondary)
-                        Text("• 30 ready-to-use templates & 10 animation presets", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• Free X & Y caption positioning with drag-to-move & nudge controls", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• Left / Center / Right multi-line text alignment & snap guides", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• 25 stylish caption font families & Text Case Changer", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• Neon Text Glow, 30 templates & 10 animation presets", fontSize = 12.sp, color = CaptionColors.TextSecondary)
                     }
                 }
             }

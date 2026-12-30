@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,8 +30,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
@@ -55,15 +60,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -85,14 +94,18 @@ import com.saksham.hinglishcaptions.model.CaptionProjectState
 import com.saksham.hinglishcaptions.model.CaptionStyleConfig
 import com.saksham.hinglishcaptions.model.CaptionTemplate
 import com.saksham.hinglishcaptions.model.CaptionTemplates
+import com.saksham.hinglishcaptions.model.CaptionTextAlign
 import com.saksham.hinglishcaptions.model.CaptionTextCase
 import com.saksham.hinglishcaptions.model.CaptionWord
 import com.saksham.hinglishcaptions.render.CaptionRenderer
 import com.saksham.hinglishcaptions.ui.theme.CaptionColors
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 private enum class EditorPanel(val title: String) {
     TEMPLATES("Templates"),
+    ALIGN_MOVE("Align & Move"),
     FONTS_CASE("Fonts & Case"),
     GLOW_STYLE("Glow & Style")
 }
@@ -148,6 +161,21 @@ fun EditorScreen(
     var editingWord by remember { mutableStateOf<CaptionWord?>(null) }
     var addWordDialogOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf(EditorPanel.TEMPLATES) }
+    var dragPosition by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var isDraggingCaption by remember { mutableStateOf(false) }
+
+    val latestStyle by rememberUpdatedState(safeStyle)
+    val latestOnUpdateStyle by rememberUpdatedState(onUpdateStyle)
+
+    val displayPosX = dragPosition?.let { (rawX, _) ->
+        if (abs(rawX - 0.50f) < 0.015f) 0.50f else rawX
+    } ?: safeStyle.positionX
+    val displayPosY = dragPosition?.let { (_, rawY) ->
+        if (abs(rawY - 0.50f) < 0.015f) 0.50f else rawY
+    } ?: safeStyle.positionY
+    val renderStyle = remember(safeStyle, displayPosX, displayPosY) {
+        safeStyle.copy(positionX = displayPosX, positionY = displayPosY)
+    }
 
     val totalDurMs = remember(project.video.durationMs, project.words) {
         maxOf(project.video.durationMs, project.words.lastOrNull()?.endMs ?: 5_000L, 1_000L)
@@ -194,6 +222,42 @@ fun EditorScreen(
                     .height(265.dp)
                     .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
                     .background(Color(0xFF101520))
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = {
+                                isDraggingCaption = true
+                                dragPosition = latestStyle.positionX to latestStyle.positionY
+                            },
+                            onDragEnd = {
+                                val raw = dragPosition
+                                if (raw != null) {
+                                    val snappedX = if (abs(raw.first - 0.50f) < 0.015f) 0.50f else raw.first
+                                    val snappedY = if (abs(raw.second - 0.50f) < 0.015f) 0.50f else raw.second
+                                    latestOnUpdateStyle {
+                                        it.copy(
+                                            positionX = snappedX.coerceIn(0.05f, 0.95f),
+                                            positionY = snappedY.coerceIn(0.05f, 0.95f)
+                                        )
+                                    }
+                                }
+                                dragPosition = null
+                                isDraggingCaption = false
+                            },
+                            onDragCancel = {
+                                dragPosition = null
+                                isDraggingCaption = false
+                            },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                val current = dragPosition ?: (latestStyle.positionX to latestStyle.positionY)
+                                val w = size.width.toFloat().coerceAtLeast(1f)
+                                val h = size.height.toFloat().coerceAtLeast(1f)
+                                val nextX = (current.first + dragAmount.x / w).coerceIn(0.05f, 0.95f)
+                                val nextY = (current.second + dragAmount.y / h).coerceIn(0.05f, 0.95f)
+                                dragPosition = nextX to nextY
+                            }
+                        )
+                    }
             ) {
                 if (exoPlayer != null) {
                     AndroidView(
@@ -221,6 +285,41 @@ fun EditorScreen(
                 }
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
+                    if (isDraggingCaption) {
+                        val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                        val xSnapped = abs(displayPosX - 0.50f) < 0.005f
+                        val ySnapped = abs(displayPosY - 0.50f) < 0.005f
+                        drawLine(
+                            color = if (xSnapped) CaptionColors.AccentYellow.copy(alpha = 0.85f)
+                            else Color.White.copy(alpha = 0.25f),
+                            start = Offset(size.width * 0.50f, 0f),
+                            end = Offset(size.width * 0.50f, size.height),
+                            strokeWidth = if (xSnapped) 2.5f else 1.5f,
+                            pathEffect = if (xSnapped) null else dash
+                        )
+                        drawLine(
+                            color = if (ySnapped) CaptionColors.AccentCyan.copy(alpha = 0.85f)
+                            else Color.White.copy(alpha = 0.25f),
+                            start = Offset(0f, size.height * 0.50f),
+                            end = Offset(size.width, size.height * 0.50f),
+                            strokeWidth = if (ySnapped) 2.5f else 1.5f,
+                            pathEffect = if (ySnapped) null else dash
+                        )
+                    }
+                    if (isDraggingCaption || activePanel == EditorPanel.ALIGN_MOVE) {
+                        val anchor = Offset(size.width * displayPosX, size.height * displayPosY)
+                        drawCircle(
+                            color = CaptionColors.AccentYellow.copy(alpha = 0.85f),
+                            radius = 9f,
+                            center = anchor,
+                            style = Stroke(width = 2.5f)
+                        )
+                        drawCircle(
+                            color = CaptionColors.AccentCyan,
+                            radius = 3.5f,
+                            center = anchor
+                        )
+                    }
                     drawIntoCanvas { canvas ->
                         CaptionRenderer.drawCaptions(
                             canvas = canvas.nativeCanvas,
@@ -228,11 +327,29 @@ fun EditorScreen(
                             height = size.height.toInt(),
                             positionMs = currentPosMs,
                             groups = groups,
-                            rawStyle = safeStyle,
+                            rawStyle = renderStyle,
                             context = context
                         )
                     }
                 }
+            }
+
+            if (isDraggingCaption || activePanel == EditorPanel.ALIGN_MOVE) {
+                Text(
+                    text = if (isDraggingCaption) {
+                        "X ${(displayPosX * 100).roundToInt()}% · Y ${(displayPosY * 100).roundToInt()}%"
+                    } else {
+                        "Drag caption on video · X ${(displayPosX * 100).roundToInt()}% Y ${(displayPosY * 100).roundToInt()}%"
+                    },
+                    color = CaptionColors.AccentYellow,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .background(Color.Black.copy(alpha = 0.68f), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
             }
 
             IconButton(
@@ -293,6 +410,7 @@ fun EditorScreen(
                 EditorPanel.entries.forEach { panel ->
                     val label = when (panel) {
                         EditorPanel.TEMPLATES -> "Templates (${CaptionTemplates.all.size})"
+                        EditorPanel.ALIGN_MOVE -> "Align & Move"
                         EditorPanel.FONTS_CASE -> "Fonts & Case"
                         EditorPanel.GLOW_STYLE -> "Glow & Style"
                     }
@@ -334,6 +452,11 @@ fun EditorScreen(
                         onSelectTemplate = { tpl ->
                             onUpdateStyle { tpl.style.copy(activeTemplateId = tpl.id) }
                         }
+                    )
+
+                    EditorPanel.ALIGN_MOVE -> AlignAndMovePanel(
+                        style = safeStyle,
+                        onUpdateStyle = onUpdateStyle
                     )
 
                     EditorPanel.FONTS_CASE -> FontsAndCasePanel(
@@ -500,6 +623,188 @@ fun EditorScreen(
                 TextButton(onClick = { addWordDialogOpen = false }) { Text("Cancel") }
             }
         )
+    }
+}
+
+@Composable
+private fun AlignAndMovePanel(
+    style: CaptionStyleConfig,
+    onUpdateStyle: ((CaptionStyleConfig) -> CaptionStyleConfig) -> Unit
+) {
+    val xPct = (style.positionX * 100f).roundToInt()
+    val yPct = (style.positionY * 100f).roundToInt()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(
+                text = "Caption Position (X & Y Path)",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                color = CaptionColors.TextPrimary
+            )
+            Text(
+                text = "Preview pe drag karein ya sliders se move karein",
+                fontSize = 11.sp,
+                color = CaptionColors.TextSecondary
+            )
+        }
+        TextButton(
+            onClick = {
+                onUpdateStyle {
+                    it.copy(
+                        position = CaptionPosition.BOTTOM,
+                        positionX = 0.50f,
+                        positionY = CaptionPosition.BOTTOM.verticalFraction,
+                        textAlign = CaptionTextAlign.CENTER
+                    )
+                }
+            }
+        ) {
+            Text("Reset", color = CaptionColors.AccentYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    // X Path (Horizontal)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("X Path (Left ↔ Right)", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+        Text(
+            text = "$xPct%",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = CaptionColors.AccentYellow
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = {
+                onUpdateStyle { it.copy(positionX = (it.positionX - 0.02f).coerceIn(0.05f, 0.95f)) }
+            },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Move Left", tint = CaptionColors.TextPrimary)
+        }
+        Slider(
+            value = style.positionX,
+            onValueChange = { x -> onUpdateStyle { it.copy(positionX = x.coerceIn(0.05f, 0.95f)) } },
+            valueRange = 0.05f..0.95f,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp)
+        )
+        IconButton(
+            onClick = {
+                onUpdateStyle { it.copy(positionX = (it.positionX + 0.02f).coerceIn(0.05f, 0.95f)) }
+            },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Move Right", tint = CaptionColors.TextPrimary)
+        }
+    }
+
+    // Y Path (Vertical)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Y Path (Top ↕ Bottom)", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+        Text(
+            text = "$yPct%",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = CaptionColors.AccentCyan
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(
+            onClick = {
+                onUpdateStyle { it.copy(positionY = (it.positionY - 0.02f).coerceIn(0.05f, 0.95f)) }
+            },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Move Up", tint = CaptionColors.TextPrimary)
+        }
+        Slider(
+            value = style.positionY,
+            onValueChange = { y -> onUpdateStyle { it.copy(positionY = y.coerceIn(0.05f, 0.95f)) } },
+            valueRange = 0.05f..0.95f,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp)
+        )
+        IconButton(
+            onClick = {
+                onUpdateStyle { it.copy(positionY = (it.positionY + 0.02f).coerceIn(0.05f, 0.95f)) }
+            },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Move Down", tint = CaptionColors.TextPrimary)
+        }
+    }
+
+    // Quick Horizontal Snap
+    Text("Quick X Align", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = CaptionColors.TextPrimary)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        listOf(
+            "Left" to 0.20f,
+            "Center" to 0.50f,
+            "Right" to 0.80f
+        ).forEach { (label, targetX) ->
+            FilterChip(
+                selected = abs(style.positionX - targetX) < 0.03f,
+                onClick = { onUpdateStyle { it.copy(positionX = targetX) } },
+                label = { Text(label, fontSize = 11.sp) }
+            )
+        }
+    }
+
+    // Quick Vertical Snap
+    Text("Quick Y Align", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = CaptionColors.TextPrimary)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        CaptionPosition.entries.forEach { pos ->
+            FilterChip(
+                selected = abs(style.positionY - pos.verticalFraction) < 0.03f,
+                onClick = {
+                    onUpdateStyle { it.copy(position = pos, positionY = pos.verticalFraction) }
+                },
+                label = { Text(pos.label, fontSize = 11.sp) }
+            )
+        }
+    }
+
+    // Multi-line Text Alignment
+    Text("Multi-line Text Align", fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = CaptionColors.TextPrimary)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        CaptionTextAlign.entries.forEach { align ->
+            FilterChip(
+                selected = style.textAlign == align,
+                onClick = { onUpdateStyle { it.copy(textAlign = align) } },
+                label = { Text(align.label, fontSize = 11.sp) }
+            )
+        }
     }
 }
 
@@ -850,8 +1155,8 @@ private fun GlowAndStylePanel(
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             CaptionPosition.entries.forEach { pos ->
                 FilterChip(
-                    selected = style.position == pos,
-                    onClick = { onUpdateStyle { it.copy(position = pos) } },
+                    selected = abs(style.positionY - pos.verticalFraction) < 0.03f,
+                    onClick = { onUpdateStyle { it.copy(position = pos, positionY = pos.verticalFraction) } },
                     label = { Text(pos.label, fontSize = 11.sp) }
                 )
             }

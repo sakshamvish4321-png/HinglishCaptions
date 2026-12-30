@@ -10,6 +10,7 @@ import com.saksham.hinglishcaptions.ai.ChunkMerger
 import com.saksham.hinglishcaptions.model.CaptionFontStyle
 import com.saksham.hinglishcaptions.model.CaptionPreset
 import com.saksham.hinglishcaptions.model.CaptionStyleConfig
+import com.saksham.hinglishcaptions.model.CaptionTextAlign
 import com.saksham.hinglishcaptions.model.CaptionTextCase
 import com.saksham.hinglishcaptions.model.CaptionWord
 import java.util.Locale
@@ -129,6 +130,22 @@ object CaptionRenderer {
         CaptionFontStyle.SERIF -> Typeface.create(Typeface.SERIF, Typeface.BOLD)
         CaptionFontStyle.MONO_TYPE -> Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         else -> Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+    }
+
+    fun computeLineStartX(
+        canvasWidth: Float,
+        blockWidth: Float,
+        lineWidth: Float,
+        positionX: Float,
+        textAlign: CaptionTextAlign
+    ): Float {
+        val anchorX = canvasWidth * positionX.coerceIn(0.05f, 0.95f)
+        val blockLeftX = anchorX - blockWidth / 2f
+        return when (textAlign) {
+            CaptionTextAlign.LEFT -> blockLeftX
+            CaptionTextAlign.CENTER -> blockLeftX + (blockWidth - lineWidth) / 2f
+            CaptionTextAlign.RIGHT -> blockLeftX + (blockWidth - lineWidth)
+        }
     }
 
     fun drawCaptions(
@@ -252,19 +269,30 @@ object CaptionRenderer {
         }
         if (curLine.isNotEmpty()) lines.add(curLine)
 
+        val lineWidths = lines.map { lineIndices ->
+            lineIndices.sumOf { tokenWidths[it].toDouble() }.toFloat() +
+                spacePx * (lineIndices.size - 1).coerceAtLeast(0)
+        }
+        val blockWidth = lineWidths.maxOrNull() ?: 0f
+
         val lineHeight = baseSizePx * 1.34f
         val totalBlockHeight = lines.size * lineHeight
-        val centerY = height * style.position.verticalFraction
+        val centerY = height * style.positionY
         var baselineY = (centerY - totalBlockHeight / 2f) + baseSizePx
 
         val padX = baseSizePx * 0.26f
         val padY = baseSizePx * 0.16f
         val rect = RectF()
 
-        for (lineIndices in lines) {
-            val lineW = lineIndices.sumOf { tokenWidths[it].toDouble() }.toFloat() +
-                spacePx * (lineIndices.size - 1).coerceAtLeast(0)
-            var cursorX = (width - lineW) / 2f
+        for ((lineIdx, lineIndices) in lines.withIndex()) {
+            val lineW = lineWidths[lineIdx]
+            var cursorX = computeLineStartX(
+                canvasWidth = width.toFloat(),
+                blockWidth = blockWidth,
+                lineWidth = lineW,
+                positionX = style.positionX,
+                textAlign = style.textAlign
+            )
 
             // Draw full-line pill/cinema strip behind the entire line if requested
             if (style.preset == CaptionPreset.FULL_PILL_BAR || style.preset == CaptionPreset.SUBTITLE_CINEMA) {

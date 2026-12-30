@@ -290,7 +290,7 @@ fun ImportScreen(
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
             Text(
-                text = "@credit saksham17ishere · Follow on Instagram · v1.1.0",
+                text = "@credit saksham17ishere · Follow on Instagram · v1.2.0",
                 fontSize = 12.sp,
                 color = CaptionColors.TextSecondary
             )

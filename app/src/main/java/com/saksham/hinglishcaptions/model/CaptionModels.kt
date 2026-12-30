@@ -66,6 +66,12 @@ enum class CaptionPosition(val label: String, val verticalFraction: Float) {
     BOTTOM("Bottom", 0.80f)
 }
 
+enum class CaptionTextAlign(val label: String) {
+    LEFT("Left"),
+    CENTER("Center"),
+    RIGHT("Right")
+}
+
 enum class AiProviderType(val label: String) {
     GEMINI("Gemini API"),
     OPENAI_COMPATIBLE("Custom OpenAI / OpenRouter"),
@@ -89,6 +95,9 @@ data class CaptionStyleConfig(
     val highlightColorHex: Long = 0xFFFFE600,
     val boxColorHex: Long = 0xFFE11D48,
     val position: CaptionPosition = CaptionPosition.BOTTOM,
+    val positionX: Float = 0.50f,
+    val positionY: Float = position.verticalFraction,
+    val textAlign: CaptionTextAlign = CaptionTextAlign.CENTER,
     val emojiEnabled: Boolean = true,
     val textCase: CaptionTextCase = CaptionTextCase.ORIGINAL,
     val glowEnabled: Boolean = false,
@@ -102,23 +111,29 @@ data class CaptionStyleConfig(
      * Guards against null fields when deserializing v1.0.0 JSON with Gson.
      */
     @Suppress("SENSELESS_COMPARISON")
-    fun sanitized(): CaptionStyleConfig = CaptionStyleConfig(
-        preset = if (preset != null) preset else CaptionPreset.BOLD_BOUNCE,
-        fontStyle = if (fontStyle != null) fontStyle else CaptionFontStyle.SANS_BOLD,
-        fontSizeSp = if (fontSizeSp > 0f) fontSizeSp.coerceIn(18f, 64f) else 34f,
-        primaryColorHex = if (primaryColorHex != 0L) primaryColorHex else 0xFFFFFFFF,
-        highlightColorHex = if (highlightColorHex != 0L) highlightColorHex else 0xFFFFE600,
-        boxColorHex = if (boxColorHex != 0L) boxColorHex else 0xFFE11D48,
-        position = if (position != null) position else CaptionPosition.BOTTOM,
-        emojiEnabled = emojiEnabled,
-        textCase = if (textCase != null) textCase else CaptionTextCase.ORIGINAL,
-        glowEnabled = glowEnabled,
-        glowColorHex = if (glowColorHex != 0L) glowColorHex else 0xFFFFE600,
-        glowRadius = if (glowRadius > 0f) glowRadius.coerceIn(4f, 40f) else 18f,
-        strokeEnabled = strokeEnabled,
-        strokeColorHex = if (strokeColorHex != 0L) strokeColorHex else 0xFF000000,
-        activeTemplateId = activeTemplateId.orEmpty()
-    )
+    fun sanitized(): CaptionStyleConfig {
+        val safePosition = if (position != null) position else CaptionPosition.BOTTOM
+        return CaptionStyleConfig(
+            preset = if (preset != null) preset else CaptionPreset.BOLD_BOUNCE,
+            fontStyle = if (fontStyle != null) fontStyle else CaptionFontStyle.SANS_BOLD,
+            fontSizeSp = if (fontSizeSp > 0f) fontSizeSp.coerceIn(18f, 64f) else 34f,
+            primaryColorHex = if (primaryColorHex != 0L) primaryColorHex else 0xFFFFFFFF,
+            highlightColorHex = if (highlightColorHex != 0L) highlightColorHex else 0xFFFFE600,
+            boxColorHex = if (boxColorHex != 0L) boxColorHex else 0xFFE11D48,
+            position = safePosition,
+            positionX = if (positionX > 0f) positionX.coerceIn(0.05f, 0.95f) else 0.50f,
+            positionY = if (positionY > 0f) positionY.coerceIn(0.05f, 0.95f) else safePosition.verticalFraction,
+            textAlign = if (textAlign != null) textAlign else CaptionTextAlign.CENTER,
+            emojiEnabled = emojiEnabled,
+            textCase = if (textCase != null) textCase else CaptionTextCase.ORIGINAL,
+            glowEnabled = glowEnabled,
+            glowColorHex = if (glowColorHex != 0L) glowColorHex else 0xFFFFE600,
+            glowRadius = if (glowRadius > 0f) glowRadius.coerceIn(4f, 40f) else 18f,
+            strokeEnabled = strokeEnabled,
+            strokeColorHex = if (strokeColorHex != 0L) strokeColorHex else 0xFF000000,
+            activeTemplateId = activeTemplateId.orEmpty()
+        )
+    }
 }
 
 data class AiSettings(

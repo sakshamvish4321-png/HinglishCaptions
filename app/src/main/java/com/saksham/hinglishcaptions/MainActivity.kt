@@ -93,8 +93,8 @@ class MainActivity : ComponentActivity() {
             var showAboutUs by remember { mutableStateOf(false) }
             val appVersion = remember {
                 runCatching {
-                    packageManager.getPackageInfo(packageName, 0).versionName ?: "1.1.0"
-                }.getOrDefault("1.1.0")
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: "1.2.0"
+                }.getOrDefault("1.2.0")
             }
             val hasActiveKey = when (aiSettings.provider) {
                 AiProviderType.GEMINI -> geminiKey.isNotBlank()

@@ -1,8 +1,11 @@
-# HinglishCaptions (Android) — v1.1.0
+# HinglishCaptions (Android) — v1.2.0
 
 CapCut-style auto-caption Android app built with **Kotlin, Jetpack Compose, Material 3, Media3 (ExoPlayer + Transformer), DataStore, EncryptedSharedPreferences, and OkHttp**.
 
-## What's New in v1.1.0
+## What's New in v1.2.0
+- **Caption X & Y Alignment & Free Move:** Drag captions directly on the video preview with center snap guides, or fine-tune using **X Path**, **Y Path** sliders, directional nudge buttons (`◀ ▶ ▲ ▼`), quick snap chips (`Left/Center/Right` & `Top/Center/Bottom`), and **Multi-line Text Alignment** (`Left`, `Center`, `Right`) with 1:1 WYSIWYG parity in exported videos.
+
+## Highlights from v1.1.0
 - **25 Caption Font Styles:** Bundled curated creator fonts (`Poppins Black`, `Montserrat`, `Bebas Neue`, `Anton`, `Oswald`, `Teko`, `Bangers`, `Luckiest Guy`, `Titan One`, `Permanent Marker`, `Pacifico`, `Lobster`, `Caveat`, `Satisfy`, `Righteous`, `Russo One`, `Audiowide`, `Black Ops`, `Press Start 2P`, `Rubik Glitch`, `JetBrains Mono`, `Playfair Display`) plus system classics.
 - **Text Case Changer:** Instant non-destructive switching between `Original`, `UPPERCASE`, `lowercase`, `Title Case`, and `Sentence case` across live preview and exported video.
 - **Neon Text Glow:** Toggleable multi-pass text glow with adjustable intensity and custom neon color swatches.

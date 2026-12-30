@@ -143,7 +143,7 @@ fun SettingsDialog(
                         Text("Test Key")
                     }
                     TextButton(onClick = onOpenAbout) {
-                        Text("About Us · v1.1.0", color = CaptionColors.AccentCyan)
+                        Text("About Us · v1.2.0", color = CaptionColors.AccentCyan)
                     }
                 }
                 if (testStatus.isNotBlank()) {

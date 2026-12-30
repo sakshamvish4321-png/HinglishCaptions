@@ -9,6 +9,7 @@ import com.saksham.hinglishcaptions.model.CaptionFontStyle
 import com.saksham.hinglishcaptions.model.CaptionPreset
 import com.saksham.hinglishcaptions.model.CaptionStyleConfig
 import com.saksham.hinglishcaptions.model.CaptionTemplates
+import com.saksham.hinglishcaptions.model.CaptionTextAlign
 import com.saksham.hinglishcaptions.model.CaptionTextCase
 import com.saksham.hinglishcaptions.model.CaptionWord
 import com.saksham.hinglishcaptions.render.CaptionRenderer
@@ -150,11 +151,30 @@ class CaptionCoreTest {
         assertTrue(CaptionFontStyle.entries.size >= 25)
         assertTrue(CaptionPreset.entries.size >= 10)
 
-        // Simulate loading a v1.0.0 JSON config without v1.1.0 fields
+        // Simulate loading a v1.0.0 JSON config without v1.1.0 / v1.2.0 fields
         val legacyJson = """{"preset":"BOLD_BOUNCE","fontStyle":"SANS_BOLD","fontSizeSp":34.0}"""
         val decoded = Gson().fromJson(legacyJson, CaptionStyleConfig::class.java).sanitized()
         assertEquals(CaptionTextCase.ORIGINAL, decoded.textCase)
         assertEquals(CaptionPreset.BOLD_BOUNCE, decoded.preset)
         assertEquals(0xFFFFE600L, decoded.glowColorHex)
+        assertEquals(0.50f, decoded.positionX, 0.001f)
+        assertEquals(0.80f, decoded.positionY, 0.001f)
+        assertEquals(CaptionTextAlign.CENTER, decoded.textAlign)
+    }
+
+    @Test
+    fun captionAlignmentComputesXPathAndMultiLineAlign() {
+        // Center anchor at 50% of 1000px = 500px; blockWidth=400 -> blockLeft=300
+        assertEquals(400f, CaptionRenderer.computeLineStartX(1000f, 400f, 200f, 0.50f, CaptionTextAlign.CENTER), 0.1f)
+        assertEquals(300f, CaptionRenderer.computeLineStartX(1000f, 400f, 200f, 0.50f, CaptionTextAlign.LEFT), 0.1f)
+        assertEquals(500f, CaptionRenderer.computeLineStartX(1000f, 400f, 200f, 0.50f, CaptionTextAlign.RIGHT), 0.1f)
+
+        // Shifted left to 25% of 1000px = 250px; blockWidth=200 -> blockLeft=150
+        assertEquals(150f, CaptionRenderer.computeLineStartX(1000f, 200f, 200f, 0.25f, CaptionTextAlign.CENTER), 0.1f)
+
+        // Clamping extreme positive values
+        val clamped = CaptionStyleConfig(positionX = 1.5f, positionY = 0.01f).sanitized()
+        assertEquals(0.95f, clamped.positionX, 0.001f)
+        assertEquals(0.05f, clamped.positionY, 0.001f)
     }
 }
