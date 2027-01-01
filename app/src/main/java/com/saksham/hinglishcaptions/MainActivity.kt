@@ -10,14 +10,19 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +32,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,8 +52,11 @@ import com.saksham.hinglishcaptions.ui.screens.EditorScreen
 import com.saksham.hinglishcaptions.ui.screens.ExportScreen
 import com.saksham.hinglishcaptions.ui.screens.ImportScreen
 import com.saksham.hinglishcaptions.ui.screens.SettingsDialog
+import com.saksham.hinglishcaptions.ui.screens.UpdateDialog
 import com.saksham.hinglishcaptions.ui.theme.CaptionColors
 import com.saksham.hinglishcaptions.ui.theme.HinglishCaptionsTheme
+import com.saksham.hinglishcaptions.updater.AppUpdater
+import com.saksham.hinglishcaptions.updater.UpdateCheckResult
 import com.saksham.hinglishcaptions.viewmodel.AppTab
 import com.saksham.hinglishcaptions.viewmodel.CaptionViewModel
 
@@ -91,10 +101,20 @@ class MainActivity : ComponentActivity() {
 
             var showSettings by remember { mutableStateOf(false) }
             var showAboutUs by remember { mutableStateOf(false) }
+            var showUpdater by remember { mutableStateOf(false) }
+            var updateCheckResult by remember { mutableStateOf<UpdateCheckResult?>(null) }
             val appVersion = remember {
                 runCatching {
-                    packageManager.getPackageInfo(packageName, 0).versionName ?: "1.2.0"
-                }.getOrDefault("1.2.0")
+                    packageManager.getPackageInfo(packageName, 0).versionName ?: "1.3.0"
+                }.getOrDefault("1.3.0")
+            }
+            val updateAvailable = updateCheckResult is UpdateCheckResult.Available
+
+            LaunchedEffect(appVersion) {
+                val res = AppUpdater.checkForUpdates(appVersion)
+                if (res is UpdateCheckResult.Available || res is UpdateCheckResult.UpToDate) {
+                    updateCheckResult = res
+                }
             }
             val hasActiveKey = when (aiSettings.provider) {
                 AiProviderType.GEMINI -> geminiKey.isNotBlank()
@@ -127,6 +147,24 @@ class MainActivity : ComponentActivity() {
                                     }
                                 },
                                 actions = {
+                                    IconButton(onClick = { showUpdater = true }) {
+                                        Box {
+                                            Icon(
+                                                imageVector = Icons.Default.SystemUpdate,
+                                                contentDescription = "Check Updates",
+                                                tint = if (updateAvailable) CaptionColors.AccentYellow else CaptionColors.AccentCyan
+                                            )
+                                            if (updateAvailable) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .align(Alignment.TopEnd)
+                                                        .clip(CircleShape)
+                                                        .background(CaptionColors.AccentPink)
+                                                )
+                                            }
+                                        }
+                                    }
                                     IconButton(onClick = { showAboutUs = true }) {
                                         Icon(
                                             imageVector = Icons.Default.Info,
@@ -178,9 +216,12 @@ class MainActivity : ComponentActivity() {
                                 processing = processing,
                                 aiSettings = aiSettings,
                                 hasApiKey = hasActiveKey,
+                                versionName = appVersion,
+                                updateAvailable = updateAvailable,
                                 onPickVideo = { pickVideoLauncher.launch(arrayOf("video/*")) },
                                 onGenerateCaptions = { viewModel.startOrResumeTranscription() },
                                 onOpenSettings = { showSettings = true },
+                                onOpenUpdater = { showUpdater = true },
                                 onOpenAbout = { showAboutUs = true },
                                 onOpenDemo = { viewModel.loadSampleDemoProject() }
                             )
@@ -214,8 +255,13 @@ class MainActivity : ComponentActivity() {
                         customKey = customKey,
                         whisperKey = whisperKey,
                         testStatus = apiTestStatus,
+                        versionName = appVersion,
                         onTest = { cfg, key -> viewModel.testCurrentApiKey(cfg, key) },
                         onSave = { cfg, key -> viewModel.saveAiSettings(cfg, key) },
+                        onOpenUpdater = {
+                            showSettings = false
+                            showUpdater = true
+                        },
                         onOpenAbout = {
                             showSettings = false
                             showAboutUs = true
@@ -227,7 +273,20 @@ class MainActivity : ComponentActivity() {
                 if (showAboutUs) {
                     AboutUsDialog(
                         versionName = appVersion,
+                        onOpenUpdater = {
+                            showAboutUs = false
+                            showUpdater = true
+                        },
                         onDismiss = { showAboutUs = false }
+                    )
+                }
+
+                if (showUpdater) {
+                    UpdateDialog(
+                        currentVersion = appVersion,
+                        initialResult = updateCheckResult,
+                        onResultChanged = { updateCheckResult = it },
+                        onDismiss = { showUpdater = false }
                     )
                 }
             }

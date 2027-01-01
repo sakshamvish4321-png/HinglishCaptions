@@ -34,8 +34,10 @@ fun SettingsDialog(
     customKey: String,
     whisperKey: String,
     testStatus: String,
+    versionName: String,
     onTest: (AiSettings, String) -> Unit,
     onSave: (AiSettings, String) -> Unit,
+    onOpenUpdater: () -> Unit,
     onOpenAbout: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -142,9 +144,12 @@ fun SettingsDialog(
                     OutlinedButton(onClick = { onTest(buildSettings(), activeKey) }) {
                         Text("Test Key")
                     }
-                    TextButton(onClick = onOpenAbout) {
-                        Text("About Us · v1.2.0", color = CaptionColors.AccentCyan)
+                    TextButton(onClick = onOpenUpdater) {
+                        Text("Check Update", color = CaptionColors.AccentYellow)
                     }
+                }
+                TextButton(onClick = onOpenAbout) {
+                    Text("About Us · v$versionName", color = CaptionColors.AccentCyan)
                 }
                 if (testStatus.isNotBlank()) {
                     Text(

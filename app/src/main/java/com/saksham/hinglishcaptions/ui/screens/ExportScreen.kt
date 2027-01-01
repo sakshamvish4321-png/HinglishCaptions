@@ -1,8 +1,13 @@
 package com.saksham.hinglishcaptions.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.saksham.hinglishcaptions.ai.ChunkMerger
 import com.saksham.hinglishcaptions.export.DeviceCheckHelper
 import com.saksham.hinglishcaptions.export.ExportPhase
 import com.saksham.hinglishcaptions.export.ExportProgressState
@@ -80,7 +86,25 @@ fun ExportScreen(
                 InfoRow("Resolution & FPS", project.video.formattedResolution())
                 InfoRow("Audio", "Original track pass-through (no quality loss)")
                 InfoRow("Captions", "${project.words.size} words · ${project.style.preset.title}")
+                InfoRow("Style", "${project.style.fontStyle.label} · ${project.style.fontSizeSp.toInt()}sp")
                 InfoRow("Background Service", "Enabled (app minimize karne par bhi chalega)")
+                if (project.words.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = {
+                            val srt = ChunkMerger.buildSrtTranscript(
+                                project.words,
+                                if (project.style.maxWordsOverride in 1..6) project.style.maxWordsOverride
+                                else project.style.preset.maxWordsPerGroup
+                            )
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("HinglishCaptions SRT", srt))
+                            Toast.makeText(context, "SRT subtitles copied!", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Copy SRT Subtitles")
+                    }
+                }
             }
         }
 
@@ -111,8 +135,11 @@ fun ExportScreen(
                         Text(
                             text = "Refresh",
                             fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = CaptionColors.AccentYellow,
-                            modifier = Modifier.padding(start = 8.dp)
+                            modifier = Modifier
+                                .clickable { onRefreshPreflight() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                     preflight.warnings.forEach { w ->

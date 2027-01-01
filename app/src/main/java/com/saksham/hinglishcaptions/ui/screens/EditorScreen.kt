@@ -1,15 +1,21 @@
 package com.saksham.hinglishcaptions.ui.screens
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -87,6 +93,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.saksham.hinglishcaptions.ai.ChunkMerger
 import com.saksham.hinglishcaptions.model.CaptionFontStyle
 import com.saksham.hinglishcaptions.model.CaptionPosition
 import com.saksham.hinglishcaptions.model.CaptionPreset
@@ -136,8 +143,12 @@ fun EditorScreen(
     val context = LocalContext.current
     val safeStyle = remember(style) { style.sanitized() }
     val hasRealVideo = project.video.uriString.isNotBlank()
-    val groups = remember(project.words, safeStyle.preset) {
-        CaptionRenderer.groupWordsForPreset(project.words, safeStyle.preset)
+    val groups = remember(project.words, safeStyle.preset, safeStyle.maxWordsOverride) {
+        CaptionRenderer.groupWordsForPreset(
+            words = project.words,
+            preset = safeStyle.preset,
+            maxWordsOverride = safeStyle.maxWordsOverride
+        )
     }
 
     val exoPlayer = remember(project.video.uriString) {
@@ -162,6 +173,7 @@ fun EditorScreen(
     var addWordDialogOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf(EditorPanel.TEMPLATES) }
     var dragPosition by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var pinchFontSize by remember { mutableStateOf<Float?>(null) }
     var isDraggingCaption by remember { mutableStateOf(false) }
 
     val latestStyle by rememberUpdatedState(safeStyle)
@@ -173,8 +185,13 @@ fun EditorScreen(
     val displayPosY = dragPosition?.let { (_, rawY) ->
         if (abs(rawY - 0.50f) < 0.015f) 0.50f else rawY
     } ?: safeStyle.positionY
-    val renderStyle = remember(safeStyle, displayPosX, displayPosY) {
-        safeStyle.copy(positionX = displayPosX, positionY = displayPosY)
+    val displayFontSize = (pinchFontSize ?: safeStyle.fontSizeSp).coerceIn(14f, 72f)
+    val renderStyle = remember(safeStyle, displayPosX, displayPosY, displayFontSize) {
+        safeStyle.copy(
+            positionX = displayPosX,
+            positionY = displayPosY,
+            fontSizeSp = displayFontSize
+        )
     }
 
     val totalDurMs = remember(project.video.durationMs, project.words) {
@@ -212,51 +229,62 @@ fun EditorScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(265.dp)
+                .height(290.dp)
                 .clip(RoundedCornerShape(18.dp))
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
-                    .height(265.dp)
+                    .height(290.dp)
                     .aspectRatio(aspectRatio, matchHeightConstraintsFirst = true)
                     .background(Color(0xFF101520))
                     .pointerInput(Unit) {
-                        detectDragGestures(
-                            onDragStart = {
-                                isDraggingCaption = true
-                                dragPosition = latestStyle.positionX to latestStyle.positionY
-                            },
-                            onDragEnd = {
-                                val raw = dragPosition
-                                if (raw != null) {
-                                    val snappedX = if (abs(raw.first - 0.50f) < 0.015f) 0.50f else raw.first
-                                    val snappedY = if (abs(raw.second - 0.50f) < 0.015f) 0.50f else raw.second
-                                    latestOnUpdateStyle {
-                                        it.copy(
-                                            positionX = snappedX.coerceIn(0.05f, 0.95f),
-                                            positionY = snappedY.coerceIn(0.05f, 0.95f)
-                                        )
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            var curX = latestStyle.positionX
+                            var curY = latestStyle.positionY
+                            var curSize = latestStyle.fontSizeSp
+                            var moved = false
+                            isDraggingCaption = true
+                            dragPosition = curX to curY
+                            pinchFontSize = curSize
+
+                            do {
+                                val event = awaitPointerEvent()
+                                val zoomChange = event.calculateZoom()
+                                val panChange = event.calculatePan()
+                                if (zoomChange != 1f || panChange != Offset.Zero) {
+                                    moved = true
+                                    val w = size.width.toFloat().coerceAtLeast(1f)
+                                    val h = size.height.toFloat().coerceAtLeast(1f)
+                                    curX = (curX + panChange.x / w).coerceIn(0.05f, 0.95f)
+                                    curY = (curY + panChange.y / h).coerceIn(0.05f, 0.95f)
+                                    curSize = (curSize * zoomChange).coerceIn(14f, 72f)
+                                    dragPosition = curX to curY
+                                    pinchFontSize = curSize
+                                    event.changes.forEach { ch ->
+                                        if (ch.pressed) ch.consume()
                                     }
                                 }
-                                dragPosition = null
-                                isDraggingCaption = false
-                            },
-                            onDragCancel = {
-                                dragPosition = null
-                                isDraggingCaption = false
-                            },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                val current = dragPosition ?: (latestStyle.positionX to latestStyle.positionY)
-                                val w = size.width.toFloat().coerceAtLeast(1f)
-                                val h = size.height.toFloat().coerceAtLeast(1f)
-                                val nextX = (current.first + dragAmount.x / w).coerceIn(0.05f, 0.95f)
-                                val nextY = (current.second + dragAmount.y / h).coerceIn(0.05f, 0.95f)
-                                dragPosition = nextX to nextY
+                            } while (event.changes.any { it.pressed })
+
+                            if (moved) {
+                                val snappedX = if (abs(curX - 0.50f) < 0.015f) 0.50f else curX
+                                val snappedY = if (abs(curY - 0.50f) < 0.015f) 0.50f else curY
+                                val finalSize = curSize.coerceIn(14f, 72f)
+                                latestOnUpdateStyle {
+                                    it.copy(
+                                        positionX = snappedX.coerceIn(0.05f, 0.95f),
+                                        positionY = snappedY.coerceIn(0.05f, 0.95f),
+                                        fontSizeSp = finalSize
+                                    )
+                                }
                             }
-                        )
+                            dragPosition = null
+                            pinchFontSize = null
+                            isDraggingCaption = false
+                        }
                     }
             ) {
                 if (exoPlayer != null) {
@@ -337,9 +365,9 @@ fun EditorScreen(
             if (isDraggingCaption || activePanel == EditorPanel.ALIGN_MOVE) {
                 Text(
                     text = if (isDraggingCaption) {
-                        "X ${(displayPosX * 100).roundToInt()}% · Y ${(displayPosY * 100).roundToInt()}%"
+                        "Size ${displayFontSize.roundToInt()}sp · X ${(displayPosX * 100).roundToInt()}% · Y ${(displayPosY * 100).roundToInt()}%"
                     } else {
-                        "Drag caption on video · X ${(displayPosX * 100).roundToInt()}% Y ${(displayPosY * 100).roundToInt()}%"
+                        "Drag or pinch caption · Size ${displayFontSize.roundToInt()}sp · X ${(displayPosX * 100).roundToInt()}% Y ${(displayPosY * 100).roundToInt()}%"
                     },
                     color = CaptionColors.AccentYellow,
                     fontSize = 11.sp,
@@ -450,7 +478,16 @@ fun EditorScreen(
                         style = safeStyle,
                         context = context,
                         onSelectTemplate = { tpl ->
-                            onUpdateStyle { tpl.style.copy(activeTemplateId = tpl.id) }
+                            // Preserve user's custom X/Y placement and text alignment when switching templates
+                            onUpdateStyle { current ->
+                                tpl.style.copy(
+                                    positionX = current.positionX,
+                                    positionY = current.positionY,
+                                    position = current.position,
+                                    textAlign = current.textAlign,
+                                    activeTemplateId = tpl.id
+                                )
+                            }
                         }
                     )
 
@@ -480,13 +517,29 @@ fun EditorScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Word Timeline (${project.words.size}) · Tap to edit",
+                text = "Timeline (${project.words.size}) · Tap to edit",
                 fontWeight = FontWeight.SemiBold,
                 color = CaptionColors.TextPrimary
             )
-            OutlinedButton(onClick = { addWordDialogOpen = true }) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(" Add Word", fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (project.words.isNotEmpty()) {
+                    OutlinedButton(onClick = {
+                        val srt = ChunkMerger.buildSrtTranscript(
+                            project.words,
+                            if (safeStyle.maxWordsOverride in 1..6) safeStyle.maxWordsOverride
+                            else safeStyle.preset.maxWordsPerGroup
+                        )
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("HinglishCaptions SRT", srt))
+                        Toast.makeText(context, "SRT copied!", Toast.LENGTH_SHORT).show()
+                    }) {
+                        Text("Copy SRT", fontSize = 11.sp)
+                    }
+                }
+                OutlinedButton(onClick = { addWordDialogOpen = true }) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                    Text(" Word", fontSize = 11.sp)
+                }
             }
         }
 
@@ -656,6 +709,7 @@ private fun AlignAndMovePanel(
             onClick = {
                 onUpdateStyle {
                     it.copy(
+                        fontSizeSp = 34f,
                         position = CaptionPosition.BOTTOM,
                         positionX = 0.50f,
                         positionY = CaptionPosition.BOTTOM.verticalFraction,
@@ -665,6 +719,48 @@ private fun AlignAndMovePanel(
             }
         ) {
             Text("Reset", color = CaptionColors.AccentYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+
+    // Caption Size (Chota / Bada)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Caption Size (Pinch or Slide)", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+        Text(
+            text = "${style.fontSizeSp.roundToInt()} sp",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = CaptionColors.AccentYellow
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        OutlinedButton(
+            onClick = { onUpdateStyle { it.copy(fontSizeSp = (it.fontSizeSp - 2f).coerceIn(14f, 72f)) } },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            modifier = Modifier.height(32.dp)
+        ) {
+            Text("A-", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Slider(
+            value = style.fontSizeSp.coerceIn(14f, 72f),
+            onValueChange = { sz -> onUpdateStyle { it.copy(fontSizeSp = sz.coerceIn(14f, 72f)) } },
+            valueRange = 14f..72f,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 6.dp)
+        )
+        OutlinedButton(
+            onClick = { onUpdateStyle { it.copy(fontSizeSp = (it.fontSizeSp + 2f).coerceIn(14f, 72f)) } },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            modifier = Modifier.height(32.dp)
+        ) {
+            Text("A+", fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
     }
 
@@ -943,7 +1039,7 @@ private fun FontsAndCasePanel(
     }
 
     var fontCategory by remember { mutableStateOf("All") }
-    val categories = remember { listOf("All", "Viral", "Tall", "Playful", "Script", "Tech", "Clean", "Editorial") }
+    val categories = remember { listOf("All", "Viral", "Desi", "Tall", "Playful", "Script", "Tech", "Clean", "Editorial") }
     val fonts = remember(fontCategory) {
         if (fontCategory == "All") CaptionFontStyle.entries
         else CaptionFontStyle.entries.filter { it.category == fontCategory }
@@ -1093,6 +1189,34 @@ private fun GlowAndStylePanel(
         }
     }
 
+    // Primary Text Color Swatches
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Text Color:", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+        SWATCH_COLORS.forEach { hex ->
+            val selected = style.primaryColorHex == hex
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color(hex))
+                    .border(
+                        width = if (selected) 2.5.dp else 1.dp,
+                        color = if (selected) CaptionColors.AccentYellow else CaptionColors.CardBorder,
+                        shape = CircleShape
+                    )
+                    .clickable {
+                        onUpdateStyle { it.copy(primaryColorHex = hex, activeTemplateId = "") }
+                    }
+            )
+        }
+    }
+
     // Highlight / Box Color Swatches
     Row(
         modifier = Modifier
@@ -1101,14 +1225,14 @@ private fun GlowAndStylePanel(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val colorLabel = if (style.preset == CaptionPreset.LINE_BOX || style.preset == CaptionPreset.FULL_PILL_BAR) {
+        val colorLabel = if (style.preset == CaptionPreset.LINE_BOX || style.preset == CaptionPreset.FULL_PILL_BAR || style.preset == CaptionPreset.SUBTITLE_CINEMA) {
             "Box Color:"
         } else {
             "Highlight:"
         }
         Text(colorLabel, color = CaptionColors.TextSecondary, fontSize = 12.sp)
         SWATCH_COLORS.forEach { hex ->
-            val isBox = style.preset == CaptionPreset.LINE_BOX || style.preset == CaptionPreset.FULL_PILL_BAR
+            val isBox = style.preset == CaptionPreset.LINE_BOX || style.preset == CaptionPreset.FULL_PILL_BAR || style.preset == CaptionPreset.SUBTITLE_CINEMA
             val selected = if (isBox) style.boxColorHex == hex else style.highlightColorHex == hex
             Box(
                 modifier = Modifier
@@ -1130,23 +1254,99 @@ private fun GlowAndStylePanel(
         }
     }
 
-    // Size Slider
+    // Size Slider (with -/+ buttons)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Size (${style.fontSizeSp.toInt()})", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+        Text("Size (${style.fontSizeSp.roundToInt()})", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+        OutlinedButton(
+            onClick = { onUpdateStyle { it.copy(fontSizeSp = (it.fontSizeSp - 2f).coerceIn(14f, 72f)) } },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier
+                .padding(start = 6.dp)
+                .height(28.dp)
+        ) { Text("-", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
         Slider(
-            value = style.fontSizeSp,
-            onValueChange = { sz -> onUpdateStyle { it.copy(fontSizeSp = sz, activeTemplateId = "") } },
-            valueRange = 20f..56f,
+            value = style.fontSizeSp.coerceIn(14f, 72f),
+            onValueChange = { sz -> onUpdateStyle { it.copy(fontSizeSp = sz.coerceIn(14f, 72f)) } },
+            valueRange = 14f..72f,
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 10.dp)
+                .padding(horizontal = 6.dp)
         )
+        OutlinedButton(
+            onClick = { onUpdateStyle { it.copy(fontSizeSp = (it.fontSizeSp + 2f).coerceIn(14f, 72f)) } },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+            modifier = Modifier.height(28.dp)
+        ) { Text("+", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
     }
 
-    // Position + Emoji + Outline
+    // Words Per Line Override
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Words/Line:", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+        listOf(0 to "Auto", 1 to "1", 2 to "2", 3 to "3", 4 to "4", 5 to "5", 6 to "6").forEach { (value, label) ->
+            FilterChip(
+                selected = style.maxWordsOverride == value,
+                onClick = { onUpdateStyle { it.copy(maxWordsOverride = value) } },
+                label = { Text(label, fontSize = 11.sp) }
+            )
+        }
+    }
+
+    // Letter Spacing & Line Height & Box Opacity
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Spacing (${"%.2f".format(style.letterSpacingEm)})", color = CaptionColors.TextSecondary, fontSize = 11.sp)
+        Slider(
+            value = style.letterSpacingEm.coerceIn(-0.05f, 0.30f),
+            onValueChange = { sp -> onUpdateStyle { it.copy(letterSpacingEm = sp) } },
+            valueRange = -0.05f..0.30f,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
+        )
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Line Ht (${"%.2f".format(style.lineHeightMult)})", color = CaptionColors.TextSecondary, fontSize = 11.sp)
+        Slider(
+            value = style.lineHeightMult.coerceIn(0.95f, 1.85f),
+            onValueChange = { lh -> onUpdateStyle { it.copy(lineHeightMult = lh) } },
+            valueRange = 0.95f..1.85f,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp)
+        )
+    }
+    if (style.preset == CaptionPreset.LINE_BOX || style.preset == CaptionPreset.FULL_PILL_BAR || style.preset == CaptionPreset.SUBTITLE_CINEMA) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Box Opacity (${(style.boxOpacity * 100).roundToInt()}%)", color = CaptionColors.TextSecondary, fontSize = 11.sp)
+            Slider(
+                value = style.boxOpacity.coerceIn(0.15f, 1.0f),
+                onValueChange = { op -> onUpdateStyle { it.copy(boxOpacity = op) } },
+                valueRange = 0.15f..1.0f,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 8.dp)
+            )
+        }
+    }
+
+    // Position + Emoji + Outline + Shadow
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1164,23 +1364,34 @@ private fun GlowAndStylePanel(
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Emoji", color = CaptionColors.TextSecondary, fontSize = 12.sp)
             Switch(
                 checked = style.emojiEnabled,
                 onCheckedChange = { enabled -> onUpdateStyle { it.copy(emojiEnabled = enabled) } }
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Outline", color = CaptionColors.TextSecondary, fontSize = 12.sp)
             Switch(
                 checked = style.strokeEnabled,
                 onCheckedChange = { enabled ->
                     onUpdateStyle { it.copy(strokeEnabled = enabled, activeTemplateId = "") }
+                }
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Shadow", color = CaptionColors.TextSecondary, fontSize = 12.sp)
+            Switch(
+                checked = style.shadowEnabled,
+                onCheckedChange = { enabled ->
+                    onUpdateStyle { it.copy(shadowEnabled = enabled) }
                 }
             )
         }

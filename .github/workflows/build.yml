@@ -43,33 +43,104 @@ jobs:
           fi
           echo "OK: No hardcoded API keys."
 
+      - name: Prepare persistent signing keystore
+        id: keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "${RUNNER_TEMP}/release.p12"
+            keytool -list -keystore "${RUNNER_TEMP}/release.p12" -storetype PKCS12 -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+            echo "KEYSTORE_FILE=${RUNNER_TEMP}/release.p12" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "OK: Persistent PKCS12 keystore validated."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "WARN: Signing secrets missing; falling back to debug keystore."
+          fi
+
       - name: Run JVM Unit Tests
         run: gradle :app:testDebugUnitTest --stacktrace --no-daemon
 
-      - name: Assemble Debug APK
-        run: gradle :app:assembleDebug --stacktrace --no-daemon
+      - name: Assemble Signed Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle :app:assembleRelease --stacktrace --no-daemon
 
-      - name: Package APK & Checksum
+      - name: Verify APK Signature & Compute SHA-256
+        id: verify
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk HinglishCaptions-debug.apk
-          sha256sum HinglishCaptions-debug.apk > HinglishCaptions-debug.apk.sha256
-          ls -lh HinglishCaptions-debug.apk
+          APKSIGNER="${ANDROID_HOME}/build-tools/35.0.0/apksigner"
+          SRC_APK="app/build/outputs/apk/release/app-release.apk"
+          OUT_APK="HinglishCaptions-release.apk"
+          cp "$SRC_APK" "$OUT_APK"
+
+          echo "=== apksigner verify ==="
+          VERIFY_OUT="$("$APKSIGNER" verify --verbose --print-certs "$OUT_APK")"
+          echo "$VERIFY_OUT"
+          CERT_SHA256="$(echo "$VERIFY_OUT" | grep -m1 'SHA-256 digest:' | awk '{print $NF}')"
+          echo "cert_sha256=${CERT_SHA256}" >> "$GITHUB_OUTPUT"
+
+          sha256sum "$OUT_APK" > "${OUT_APK}.sha256"
+          APK_SHA256="$(awk '{print $1}' "${OUT_APK}.sha256")"
+          echo "apk_sha256=${APK_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "APK SHA-256: ${APK_SHA256}"
+          ls -lh "$OUT_APK"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: HinglishCaptions-debug-apk
+          name: HinglishCaptions-release-apk
           path: |
-            HinglishCaptions-debug.apk
-            HinglishCaptions-debug.apk.sha256
+            HinglishCaptions-release.apk
+            HinglishCaptions-release.apk.sha256
 
       - name: Publish GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
+          APK_SHA256: ${{ steps.verify.outputs.apk_sha256 }}
+          CERT_SHA256: ${{ steps.verify.outputs.cert_sha256 }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          gh release create "$TAG" HinglishCaptions-debug.apk HinglishCaptions-debug.apk.sha256 \
+          VERSIONED_APK="HinglishCaptions-${TAG}.apk"
+          cp HinglishCaptions-release.apk "$VERSIONED_APK"
+          sha256sum "$VERSIONED_APK" > "${VERSIONED_APK}.sha256"
+
+          python3 - <<'PY'
+          import os, pathlib, textwrap
+          tag = os.environ.get("GITHUB_REF_NAME", "v1.3.0")
+          apk_sha = os.environ.get("APK_SHA256", "")
+          cert_sha = os.environ.get("CERT_SHA256", "")
+          notes = textwrap.dedent(f"""\
+          ## HinglishCaptions {tag}
+
+          ### What's New
+          - **Caption Resizing (Chota / Bada):** Pinch-to-zoom directly on video preview + quick **A- / Slider / A+** resize controls (`14–72sp`).
+          - **In-App GitHub Updater:** Check, download, verify SHA-256 + signing cert, and install updates right inside the app without visiting GitHub.
+          - **35 Font Styles & 50 Templates:** Added 10 new open-source creator fonts (`Bungee`, `Shrikhand`, `Archivo Black`, `Chewy`, `Kalam`, `Orbitron`, `Silkscreen`, `Creepster`, `Abril Fatface`, `Cinzel`) and 20 fresh templates.
+          - **Pro Typography Controls:** Primary text color picker, letter spacing, line height, box opacity, shadow toggle, and custom words-per-line override (`Auto` / `1–6`).
+          - **Copy SRT Subtitles:** One-tap SRT export in Editor and Export screens.
+          - **Cleaner UI & Fixes:** Taller preview canvas, template switching now preserves custom X/Y alignment, Device Check Refresh is clickable, and edge-safe X clamping prevents clipping.
+          - **Persistent Release Signing:** Signed with a dedicated persistent keystore so future updates install smoothly in-place without uninstalling.
+
+          ### Verification
+          - **APK SHA-256:** `{apk_sha}`
+          - **Signing Cert SHA-256:** `{cert_sha}`
+          """)
+          pathlib.Path("release_notes.md").write_text(notes)
+          PY
+
+          gh release create "$TAG" "$VERSIONED_APK" "${VERSIONED_APK}.sha256" \
             --title "HinglishCaptions $TAG" \
-            --notes "CapCut-style Android Hinglish Auto-Captions APK ($TAG)" \
-            || gh release upload "$TAG" HinglishCaptions-debug.apk HinglishCaptions-debug.apk.sha256 --clobber
+            --notes-file release_notes.md \
+            || (gh release upload "$TAG" "$VERSIONED_APK" "${VERSIONED_APK}.sha256" --clobber && gh release edit "$TAG" --notes-file release_notes.md)
+
+      - name: Cleanup keystore file
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.p12"

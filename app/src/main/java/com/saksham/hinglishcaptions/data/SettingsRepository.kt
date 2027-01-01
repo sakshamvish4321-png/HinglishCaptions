@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -87,6 +88,11 @@ class SettingsRepository(context: Context) {
             glowRadius = prefs[P_GLOW_RADIUS] ?: 18f,
             strokeEnabled = prefs[P_STROKE_ENABLED] ?: true,
             strokeColorHex = prefs[P_STROKE_COLOR] ?: 0xFF000000,
+            shadowEnabled = prefs[P_SHADOW_ENABLED] ?: true,
+            letterSpacingEm = prefs[P_LETTER_SPACING] ?: 0f,
+            lineHeightMult = prefs[P_LINE_HEIGHT] ?: 1.34f,
+            boxOpacity = prefs[P_BOX_OPACITY] ?: 1.0f,
+            maxWordsOverride = prefs[P_MAX_WORDS] ?: 0,
             activeTemplateId = prefs[P_TEMPLATE_ID].orEmpty()
         )
     }
@@ -106,7 +112,7 @@ class SettingsRepository(context: Context) {
         appContext.settingsDataStore.edit { prefs ->
             prefs[P_PRESET] = style.preset.name
             prefs[P_FONT] = style.fontStyle.name
-            prefs[P_SIZE] = style.fontSizeSp.coerceIn(20f, 64f)
+            prefs[P_SIZE] = style.fontSizeSp.coerceIn(14f, 72f)
             prefs[P_PRIMARY_COLOR] = style.primaryColorHex
             prefs[P_HIGHLIGHT_COLOR] = style.highlightColorHex
             prefs[P_BOX_COLOR] = style.boxColorHex
@@ -121,6 +127,11 @@ class SettingsRepository(context: Context) {
             prefs[P_GLOW_RADIUS] = style.glowRadius.coerceIn(4f, 40f)
             prefs[P_STROKE_ENABLED] = style.strokeEnabled
             prefs[P_STROKE_COLOR] = style.strokeColorHex
+            prefs[P_SHADOW_ENABLED] = style.shadowEnabled
+            prefs[P_LETTER_SPACING] = style.letterSpacingEm.coerceIn(-0.05f, 0.30f)
+            prefs[P_LINE_HEIGHT] = style.lineHeightMult.coerceIn(0.95f, 1.85f)
+            prefs[P_BOX_OPACITY] = style.boxOpacity.coerceIn(0.15f, 1.0f)
+            prefs[P_MAX_WORDS] = style.maxWordsOverride.coerceIn(0, 6)
             prefs[P_TEMPLATE_ID] = style.activeTemplateId
         }
     }
@@ -210,6 +221,11 @@ class SettingsRepository(context: Context) {
         private val P_GLOW_RADIUS = floatPreferencesKey("style_glow_radius")
         private val P_STROKE_ENABLED = booleanPreferencesKey("style_stroke_enabled")
         private val P_STROKE_COLOR = longPreferencesKey("style_stroke_color")
+        private val P_SHADOW_ENABLED = booleanPreferencesKey("style_shadow_enabled")
+        private val P_LETTER_SPACING = floatPreferencesKey("style_letter_spacing")
+        private val P_LINE_HEIGHT = floatPreferencesKey("style_line_height")
+        private val P_BOX_OPACITY = floatPreferencesKey("style_box_opacity")
+        private val P_MAX_WORDS = intPreferencesKey("style_max_words")
         private val P_TEMPLATE_ID = stringPreferencesKey("style_template_id")
     }
 }

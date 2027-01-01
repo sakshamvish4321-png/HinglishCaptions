@@ -37,6 +37,7 @@ import com.saksham.hinglishcaptions.ui.theme.CaptionColors
 @Composable
 fun AboutUsDialog(
     versionName: String,
+    onOpenUpdater: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -153,11 +154,23 @@ fun AboutUsDialog(
                             color = CaptionColors.AccentCyan,
                             fontSize = 13.sp
                         )
-                        Text("• Free X & Y caption positioning with drag-to-move & nudge controls", fontSize = 12.sp, color = CaptionColors.TextSecondary)
-                        Text("• Left / Center / Right multi-line text alignment & snap guides", fontSize = 12.sp, color = CaptionColors.TextSecondary)
-                        Text("• 25 stylish caption font families & Text Case Changer", fontSize = 12.sp, color = CaptionColors.TextSecondary)
-                        Text("• Neon Text Glow, 30 templates & 10 animation presets", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• Pinch-to-zoom & slider caption resizing (14–72sp)", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• 35 font styles, 50 templates & 10 animation presets", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• Letter spacing, line height, shadow, box opacity & words/line", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• Copy SRT subtitles & cleaner editor UI", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                        Text("• Built-in GitHub updater with SHA-256 & signature verification", fontSize = 12.sp, color = CaptionColors.TextSecondary)
                     }
+                }
+
+                Button(
+                    onClick = onOpenUpdater,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = CaptionColors.AccentCyan,
+                        contentColor = Color.Black
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Check for Updates", fontWeight = FontWeight.Bold)
                 }
             }
         },

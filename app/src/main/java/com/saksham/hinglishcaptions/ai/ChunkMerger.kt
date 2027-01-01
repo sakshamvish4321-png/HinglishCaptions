@@ -65,7 +65,39 @@ object ChunkMerger {
         "music" to "🎵",
         "gaana" to "🎵",
         "fast" to "⚡",
-        "jaldi" to "⚡"
+        "jaldi" to "⚡",
+        "bro" to "😎",
+        "yaar" to "😄",
+        "dil" to "❤️",
+        "mood" to "✨",
+        "hack" to "💻",
+        "code" to "💻",
+        "ai" to "🤖",
+        "phone" to "📱",
+        "reel" to "🎞️",
+        "shorts" to "🎞️",
+        "viral" to "🚀",
+        "rocket" to "🚀",
+        "dream" to "🌙",
+        "raat" to "🌙",
+        "subah" to "☀️",
+        "barish" to "🌧️",
+        "laugh" to "😂",
+        "hasi" to "😂",
+        "shock" to "😱",
+        "secret" to "🤫",
+        "warning" to "⚠️",
+        "stop" to "🛑",
+        "win" to "🏆",
+        "jeet" to "🏆",
+        "king" to "👑",
+        "queen" to "👑",
+        "car" to "🚗",
+        "gym" to "💪",
+        "coffee" to "☕",
+        "food" to "🍕",
+        "khana" to "🍕",
+        "time" to "⏰"
     )
 
     fun emojiForWord(word: String): String? {
@@ -77,5 +109,36 @@ object ChunkMerger {
         if (!emojiEnabled) return word
         val emoji = emojiForWord(word) ?: return word
         return "$word $emoji"
+    }
+
+    fun buildSrtTranscript(
+        words: List<CaptionWord>,
+        maxWordsPerLine: Int = 4
+    ): String {
+        if (words.isEmpty()) return ""
+        val chunkSize = maxWordsPerLine.coerceIn(1, 8)
+        val sb = StringBuilder()
+        var seq = 1
+        var i = 0
+        while (i < words.size) {
+            val end = minOf(words.size, i + chunkSize)
+            val slice = words.subList(i, end)
+            val startMs = slice.first().startMs.coerceAtLeast(0L)
+            val endMs = maxOf(slice.last().endMs, startMs + 250L)
+            sb.append(seq++).append('\n')
+            sb.append(formatSrtTime(startMs)).append(" --> ").append(formatSrtTime(endMs)).append('\n')
+            sb.append(slice.joinToString(" ") { it.word.trim() }).append("\n\n")
+            i = end
+        }
+        return sb.toString().trim() + "\n"
+    }
+
+    private fun formatSrtTime(ms: Long): String {
+        val safe = ms.coerceAtLeast(0L)
+        val hrs = safe / 3_600_000L
+        val mins = (safe % 3_600_000L) / 60_000L
+        val secs = (safe % 60_000L) / 1_000L
+        val millis = safe % 1_000L
+        return "%02d:%02d:%02d,%03d".format(hrs, mins, secs, millis)
     }
 }

@@ -13,6 +13,7 @@ import com.saksham.hinglishcaptions.model.CaptionTextAlign
 import com.saksham.hinglishcaptions.model.CaptionTextCase
 import com.saksham.hinglishcaptions.model.CaptionWord
 import com.saksham.hinglishcaptions.render.CaptionRenderer
+import com.saksham.hinglishcaptions.updater.AppUpdater
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -146,12 +147,12 @@ class CaptionCoreTest {
 
     @Test
     fun templatesAndFontsLibraryIsCompleteAndLegacyJsonSafe() {
-        assertTrue(CaptionTemplates.all.size >= 30)
+        assertTrue(CaptionTemplates.all.size >= 50)
         assertEquals(CaptionTemplates.all.size, CaptionTemplates.all.map { it.id }.distinct().size)
-        assertTrue(CaptionFontStyle.entries.size >= 25)
+        assertTrue(CaptionFontStyle.entries.size >= 35)
         assertTrue(CaptionPreset.entries.size >= 10)
 
-        // Simulate loading a v1.0.0 JSON config without v1.1.0 / v1.2.0 fields
+        // Simulate loading a v1.0.0 JSON config without v1.1.0 / v1.2.0 / v1.3.0 fields
         val legacyJson = """{"preset":"BOLD_BOUNCE","fontStyle":"SANS_BOLD","fontSizeSp":34.0}"""
         val decoded = Gson().fromJson(legacyJson, CaptionStyleConfig::class.java).sanitized()
         assertEquals(CaptionTextCase.ORIGINAL, decoded.textCase)
@@ -160,6 +161,56 @@ class CaptionCoreTest {
         assertEquals(0.50f, decoded.positionX, 0.001f)
         assertEquals(0.80f, decoded.positionY, 0.001f)
         assertEquals(CaptionTextAlign.CENTER, decoded.textAlign)
+        assertEquals(1.34f, decoded.lineHeightMult, 0.001f)
+        assertEquals(1.0f, decoded.boxOpacity, 0.001f)
+        assertEquals(0, decoded.maxWordsOverride)
+    }
+
+    @Test
+    fun resizeAndTypographyFieldsClampSafely() {
+        val tiny = CaptionStyleConfig(fontSizeSp = 4f, letterSpacingEm = -1f, lineHeightMult = 0.2f, boxOpacity = 0.01f, maxWordsOverride = -2).sanitized()
+        assertEquals(14f, tiny.fontSizeSp, 0.01f)
+        assertEquals(-0.05f, tiny.letterSpacingEm, 0.001f)
+        assertEquals(0.95f, tiny.lineHeightMult, 0.001f)
+        assertEquals(0.15f, tiny.boxOpacity, 0.001f)
+        assertEquals(0, tiny.maxWordsOverride)
+        // verify explicit high clamps
+        val huge = CaptionStyleConfig(fontSizeSp = 120f, letterSpacingEm = 1.5f, lineHeightMult = 5.0f, boxOpacity = 3.0f, maxWordsOverride = 20).sanitized()
+        assertEquals(72f, huge.fontSizeSp, 0.01f)
+        assertEquals(0.30f, huge.letterSpacingEm, 0.001f)
+        assertEquals(1.85f, huge.lineHeightMult, 0.001f)
+        assertEquals(1.0f, huge.boxOpacity, 0.001f)
+        assertEquals(6, huge.maxWordsOverride)
+    }
+
+    @Test
+    fun srtExportAndMaxWordsOverrideWork() {
+        val words = listOf(
+            CaptionWord(word = "Aaj", startMs = 0, endMs = 300),
+            CaptionWord(word = "bhai", startMs = 310, endMs = 600),
+            CaptionWord(word = "mast", startMs = 610, endMs = 1000)
+        )
+        val singleWordGroups = CaptionRenderer.groupWordsForPreset(words, CaptionPreset.BOLD_BOUNCE, maxWordsOverride = 1)
+        assertEquals(3, singleWordGroups.size)
+
+        val srt = ChunkMerger.buildSrtTranscript(words, maxWordsPerLine = 2)
+        assertTrue(srt.contains("00:00:00,000 --> 00:00:00,600"))
+        assertTrue(srt.contains("Aaj bhai"))
+        assertTrue(srt.contains("mast"))
+    }
+
+    @Test
+    fun updaterVersionCompareAndShaParserWork() {
+        assertTrue(AppUpdater.compareVersions("1.3.0", "1.2.0") > 0)
+        assertTrue(AppUpdater.compareVersions("v1.10.0", "1.3.0") > 0)
+        assertEquals(0, AppUpdater.compareVersions("v1.3.0", "1.3.0"))
+        assertTrue(AppUpdater.compareVersions("1.2.9", "1.3.0") < 0)
+
+        val sample = "4ae804a03ad04f3401344b8f52802c3ea8a65d661e359e528dae8b3a30c56e5b  HinglishCaptions-v1.3.0.apk\n"
+        assertEquals(
+            "4ae804a03ad04f3401344b8f52802c3ea8a65d661e359e528dae8b3a30c56e5b",
+            AppUpdater.parseSha256Checksum(sample)
+        )
     }
 
     @Test

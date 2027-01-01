@@ -33,10 +33,11 @@ object CaptionRenderer {
 
     fun groupWordsForPreset(
         words: List<CaptionWord>,
-        preset: CaptionPreset
+        preset: CaptionPreset,
+        maxWordsOverride: Int = 0
     ): List<CaptionGroup> {
         if (words.isEmpty()) return emptyList()
-        val maxPerGroup = preset.maxWordsPerGroup.coerceAtLeast(1)
+        val maxPerGroup = if (maxWordsOverride in 1..6) maxWordsOverride else preset.maxWordsPerGroup.coerceAtLeast(1)
         val groups = mutableListOf<CaptionGroup>()
         var current = mutableListOf<CaptionWord>()
 
@@ -137,10 +138,17 @@ object CaptionRenderer {
         blockWidth: Float,
         lineWidth: Float,
         positionX: Float,
-        textAlign: CaptionTextAlign
+        textAlign: CaptionTextAlign,
+        clampToCanvas: Boolean = false
     ): Float {
         val anchorX = canvasWidth * positionX.coerceIn(0.05f, 0.95f)
-        val blockLeftX = anchorX - blockWidth / 2f
+        val rawBlockLeftX = anchorX - blockWidth / 2f
+        val blockLeftX = if (clampToCanvas && blockWidth < canvasWidth) {
+            val margin = canvasWidth * 0.03f
+            rawBlockLeftX.coerceIn(margin, maxOf(margin, canvasWidth - blockWidth - margin))
+        } else {
+            rawBlockLeftX
+        }
         return when (textAlign) {
             CaptionTextAlign.LEFT -> blockLeftX
             CaptionTextAlign.CENTER -> blockLeftX + (blockWidth - lineWidth) / 2f
@@ -174,12 +182,17 @@ object CaptionRenderer {
             this.typeface = typeface
             textSize = baseSizePx
             textAlign = Paint.Align.LEFT
+            letterSpacing = style.letterSpacingEm
+            if (style.shadowEnabled && !style.glowEnabled && !style.strokeEnabled) {
+                setShadowLayer(baseSizePx * 0.14f, 0f, baseSizePx * 0.07f, Color.argb(190, 0, 0, 0))
+            }
         }
 
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.typeface = typeface
             textSize = baseSizePx
             textAlign = Paint.Align.LEFT
+            letterSpacing = style.letterSpacingEm
             this.style = Paint.Style.STROKE
             strokeWidth = if (style.preset == CaptionPreset.NEON_OUTLINE) {
                 (baseSizePx * 0.12f).coerceAtLeast(3f)
@@ -188,7 +201,7 @@ object CaptionRenderer {
             }
             strokeJoin = Paint.Join.ROUND
             color = style.strokeColorHex.toInt()
-            if (!style.glowEnabled) {
+            if (style.shadowEnabled && !style.glowEnabled) {
                 setShadowLayer(baseSizePx * 0.16f, 0f, baseSizePx * 0.08f, Color.argb(190, 0, 0, 0))
             }
         }
@@ -198,6 +211,7 @@ object CaptionRenderer {
                 this.typeface = typeface
                 textSize = baseSizePx
                 textAlign = Paint.Align.LEFT
+                letterSpacing = style.letterSpacingEm
                 val glowPx = (style.glowRadius * scale * 0.95f).coerceAtLeast(4f)
                 val glowInt = style.glowColorHex.toInt()
                 color = withAlpha(glowInt, 200)
@@ -210,6 +224,7 @@ object CaptionRenderer {
                 this.typeface = typeface
                 textSize = baseSizePx
                 textAlign = Paint.Align.LEFT
+                letterSpacing = style.letterSpacingEm
                 val glowPx = (style.glowRadius * scale * 0.55f).coerceAtLeast(2f)
                 val glowInt = style.glowColorHex.toInt()
                 color = withAlpha(glowInt, 235)
@@ -275,7 +290,7 @@ object CaptionRenderer {
         }
         val blockWidth = lineWidths.maxOrNull() ?: 0f
 
-        val lineHeight = baseSizePx * 1.34f
+        val lineHeight = baseSizePx * style.lineHeightMult
         val totalBlockHeight = lines.size * lineHeight
         val centerY = height * style.positionY
         var baselineY = (centerY - totalBlockHeight / 2f) + baseSizePx
@@ -291,7 +306,8 @@ object CaptionRenderer {
                 blockWidth = blockWidth,
                 lineWidth = lineW,
                 positionX = style.positionX,
-                textAlign = style.textAlign
+                textAlign = style.textAlign,
+                clampToCanvas = true
             )
 
             // Draw full-line pill/cinema strip behind the entire line if requested
@@ -309,7 +325,8 @@ object CaptionRenderer {
                 } else {
                     style.boxColorHex.toInt()
                 }
-                boxPaint.color = stripColor
+                val baseAlpha = Color.alpha(stripColor)
+                boxPaint.color = withAlpha(stripColor, (baseAlpha * style.boxOpacity).toInt())
                 val radius = if (style.preset == CaptionPreset.FULL_PILL_BAR) baseSizePx * 0.34f else baseSizePx * 0.18f
                 canvas.drawRoundRect(rect, radius, radius, boxPaint)
             }
@@ -345,7 +362,8 @@ object CaptionRenderer {
                 canvas.scale(wordScale, wordScale, wordCenterX, wordCenterY)
 
                 if (isActive && style.preset == CaptionPreset.LINE_BOX) {
-                    boxPaint.color = style.boxColorHex.toInt()
+                    val baseAlpha = Color.alpha(style.boxColorHex.toInt())
+                    boxPaint.color = withAlpha(style.boxColorHex.toInt(), (baseAlpha * style.boxOpacity).toInt())
                     rect.set(
                         cursorX - padX,
                         baselineY - baseSizePx * 0.92f - padY,

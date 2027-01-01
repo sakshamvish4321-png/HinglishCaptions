@@ -125,7 +125,11 @@ class CaptionExportService : Service() {
         progressJob?.cancel()
         runCatching { transformer?.cancel() }
 
-        val groups = CaptionRenderer.groupWordsForPreset(payload.words, payload.style.preset)
+        val groups = CaptionRenderer.groupWordsForPreset(
+            words = payload.words,
+            preset = payload.style.preset,
+            maxWordsOverride = payload.style.maxWordsOverride
+        )
         val outFile = File(cacheDir, "export_${System.currentTimeMillis()}.mp4")
         if (outFile.exists()) outFile.delete()
         tempOutputFile = outFile

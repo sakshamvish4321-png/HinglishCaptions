@@ -42,9 +42,12 @@ fun ImportScreen(
     processing: ProcessingUiState,
     aiSettings: AiSettings,
     hasApiKey: Boolean,
+    versionName: String,
+    updateAvailable: Boolean,
     onPickVideo: () -> Unit,
     onGenerateCaptions: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenUpdater: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenDemo: () -> Unit
 ) {
@@ -278,6 +281,36 @@ fun ImportScreen(
             }
         }
 
+        if (updateAvailable) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = CaptionColors.Card),
+                border = BorderStroke(1.dp, CaptionColors.AccentYellow),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("New Update Available!", fontWeight = FontWeight.Bold, color = CaptionColors.AccentYellow)
+                        Text("Bina app delete kiye seedha yahin se update karein.", fontSize = 12.sp, color = CaptionColors.TextSecondary)
+                    }
+                    Button(
+                        onClick = onOpenUpdater,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = CaptionColors.AccentYellow,
+                            contentColor = Color.Black
+                        )
+                    ) {
+                        Text("Update", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(6.dp))
         OutlinedButton(
             onClick = onOpenDemo,
@@ -290,7 +323,7 @@ fun ImportScreen(
             modifier = Modifier.align(Alignment.CenterHorizontally)
         ) {
             Text(
-                text = "@credit saksham17ishere · Follow on Instagram · v1.2.0",
+                text = "@credit saksham17ishere · Follow on Instagram · v$versionName",
                 fontSize = 12.sp,
                 color = CaptionColors.TextSecondary
             )

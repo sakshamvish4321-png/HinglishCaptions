@@ -613,6 +613,403 @@ object CaptionTemplates {
                 glowRadius = 24f,
                 strokeEnabled = true
             )
+        ),
+        CaptionTemplate(
+            id = "bungee_retro_gold",
+            name = "Retro 3D Gold",
+            category = "Viral",
+            tagline = "Bungee 3D · Warm Bollywood gold",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.BOLD_BOUNCE,
+                fontStyle = CaptionFontStyle.BUNGEE,
+                fontSizeSp = 32f,
+                primaryColorHex = 0xFFFFF8DC,
+                highlightColorHex = 0xFFFFD166,
+                position = CaptionPosition.TOP,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFFF59E0B,
+                glowRadius = 16f,
+                strokeEnabled = true,
+                strokeColorHex = 0xFF2B120A
+            )
+        ),
+        CaptionTemplate(
+            id = "shrikhand_desi_coral",
+            name = "Bollywood Retro",
+            category = "Desi",
+            tagline = "Shrikhand chunky · Coral pop",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.DOUBLE_STACK,
+                fontStyle = CaptionFontStyle.SHRIKHAND,
+                fontSizeSp = 34f,
+                primaryColorHex = 0xFFFFE8A3,
+                highlightColorHex = 0xFFFF6B57,
+                position = CaptionPosition.TOP,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = false,
+                strokeEnabled = true,
+                strokeColorHex = 0xFF2A1429
+            )
+        ),
+        CaptionTemplate(
+            id = "archivo_hormozi_red",
+            name = "Hormozi Punch",
+            category = "Viral",
+            tagline = "Archivo Black · Red active",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.LINE_BOX,
+                fontStyle = CaptionFontStyle.ARCHIVO_BLACK,
+                fontSizeSp = 34f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFFFFFFFF,
+                boxColorHex = 0xFFEF4444,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = false,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "chewy_cartoon_yellow",
+            name = "Toon Yellow",
+            category = "Desi",
+            tagline = "Chewy bouncy · Story reels",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.BOLD_BOUNCE,
+                fontStyle = CaptionFontStyle.CHEWY,
+                fontSizeSp = 36f,
+                primaryColorHex = 0xFFFFF066,
+                highlightColorHex = 0xFFFFFFFF,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.ORIGINAL,
+                glowEnabled = false,
+                strokeEnabled = true,
+                strokeColorHex = 0xFF181622
+            )
+        ),
+        CaptionTemplate(
+            id = "kalam_diary_hindi",
+            name = "Kalam Kahani",
+            category = "Desi",
+            tagline = "Handwritten warm storytelling",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.KARAOKE_FLOW,
+                fontStyle = CaptionFontStyle.KALAM_BOLD,
+                fontSizeSp = 35f,
+                primaryColorHex = 0xFFFEF9C3,
+                highlightColorHex = 0xFFFB923C,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.SENTENCE_CASE,
+                glowEnabled = false,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "orbitron_cyber_purple",
+            name = "Sci-Fi Pulse",
+            category = "Neon",
+            tagline = "Orbitron · Electric violet",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.KARAOKE_FLOW,
+                fontStyle = CaptionFontStyle.ORBITRON_BOLD,
+                fontSizeSp = 30f,
+                primaryColorHex = 0xFFE2E8F0,
+                highlightColorHex = 0xFFA855F7,
+                position = CaptionPosition.CENTER,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFFC084FC,
+                glowRadius = 24f,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "silkscreen_retro_game",
+            name = "Pixel Pro",
+            category = "Neon",
+            tagline = "Silkscreen · Crisp neon lime",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.LINE_BOX,
+                fontStyle = CaptionFontStyle.SILKSCREEN,
+                fontSizeSp = 26f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFFFFFFFF,
+                boxColorHex = 0xFF16A34A,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFF4ADE80,
+                glowRadius = 16f,
+                strokeEnabled = false
+            )
+        ),
+        CaptionTemplate(
+            id = "creepster_horror_meme",
+            name = "Spooky Twist",
+            category = "Bold",
+            tagline = "Creepster · Toxic orange",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.BIG_CENTER_POP,
+                fontStyle = CaptionFontStyle.CREEPSTER,
+                fontSizeSp = 40f,
+                primaryColorHex = 0xFFE2E8F0,
+                highlightColorHex = 0xFFFB923C,
+                position = CaptionPosition.CENTER,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFFEA580C,
+                glowRadius = 22f,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "abril_magazine_luxe",
+            name = "Vogue Editorial",
+            category = "Aesthetic",
+            tagline = "Abril Fatface · Clean luxury",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.WORD_SPOTLIGHT,
+                fontStyle = CaptionFontStyle.ABRIL_FATFACE,
+                fontSizeSp = 34f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFFFDE68A,
+                position = CaptionPosition.CENTER,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.TITLE_CASE,
+                glowEnabled = false,
+                strokeEnabled = true,
+                letterSpacingEm = 0.03f
+            )
+        ),
+        CaptionTemplate(
+            id = "cinzel_trailer_epic",
+            name = "Epic Trailer",
+            category = "Aesthetic",
+            tagline = "Cinzel royal · Wide tracking",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.SUBTITLE_CINEMA,
+                fontStyle = CaptionFontStyle.CINZEL_BOLD,
+                fontSizeSp = 28f,
+                primaryColorHex = 0xFFFEF3C7,
+                highlightColorHex = 0xFFF59E0B,
+                boxColorHex = 0xB8090B10,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = false,
+                strokeEnabled = false,
+                letterSpacingEm = 0.12f,
+                boxOpacity = 0.85f
+            )
+        ),
+        CaptionTemplate(
+            id = "minimal_glass_slate",
+            name = "Glass Pill",
+            category = "Minimal",
+            tagline = "Soft dark pill · crisp white",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.FULL_PILL_BAR,
+                fontStyle = CaptionFontStyle.MONTSERRAT_BLACK,
+                fontSizeSp = 28f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFF38BDF8,
+                boxColorHex = 0xFF0F172A,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.SENTENCE_CASE,
+                glowEnabled = false,
+                strokeEnabled = false,
+                boxOpacity = 0.72f
+            )
+        ),
+        CaptionTemplate(
+            id = "bungee_cyan_blast",
+            name = "Arcade Cyan",
+            category = "Neon",
+            tagline = "Bungee · Cyan box punch",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.LINE_BOX,
+                fontStyle = CaptionFontStyle.BUNGEE,
+                fontSizeSp = 30f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFFFFFFFF,
+                boxColorHex = 0xFF0284C7,
+                position = CaptionPosition.CENTER,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFF38BDF8,
+                glowRadius = 18f,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "archivo_fire_stack",
+            name = "Fire Stack",
+            category = "Viral",
+            tagline = "2-Word stack · Orange glow",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.DOUBLE_STACK,
+                fontStyle = CaptionFontStyle.ARCHIVO_BLACK,
+                fontSizeSp = 36f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFFFB923C,
+                position = CaptionPosition.CENTER,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFFF97316,
+                glowRadius = 18f,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "neon_mint_underline",
+            name = "Mint Flow",
+            category = "Minimal",
+            tagline = "Clean mint underline pop",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.UNDERLINE_ACCENT,
+                fontStyle = CaptionFontStyle.POPPINS_BLACK,
+                fontSizeSp = 32f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFF2DD4BF,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.LOWERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFF14B8A6,
+                glowRadius = 12f,
+                strokeEnabled = false
+            )
+        ),
+        CaptionTemplate(
+            id = "shrikhand_rose_box",
+            name = "Desi Gulab",
+            category = "Desi",
+            tagline = "Shrikhand · Pink pill vibe",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.FULL_PILL_BAR,
+                fontStyle = CaptionFontStyle.SHRIKHAND,
+                fontSizeSp = 30f,
+                primaryColorHex = 0xFFFFF1F2,
+                highlightColorHex = 0xFFFDE047,
+                boxColorHex = 0xFFBE123C,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.TITLE_CASE,
+                glowEnabled = false,
+                strokeEnabled = false,
+                boxOpacity = 0.88f
+            )
+        ),
+        CaptionTemplate(
+            id = "gym_grind_anton",
+            name = "Gym Grind",
+            category = "Bold",
+            tagline = "Anton tall · White + Cyan",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.BIG_CENTER_POP,
+                fontStyle = CaptionFontStyle.ANTON,
+                fontSizeSp = 44f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFF00F5D4,
+                position = CaptionPosition.CENTER,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = false,
+                strokeEnabled = true,
+                letterSpacingEm = 0.04f
+            )
+        ),
+        CaptionTemplate(
+            id = "midnight_gold_minimal",
+            name = "Noir Gold",
+            category = "Minimal",
+            tagline = "Tight clean luxury caption",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.KARAOKE_FLOW,
+                fontStyle = CaptionFontStyle.CONDENSED,
+                fontSizeSp = 33f,
+                primaryColorHex = 0xFFE2E8F0,
+                highlightColorHex = 0xFFFACC15,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = false,
+                strokeEnabled = true,
+                letterSpacingEm = 0.05f
+            )
+        ),
+        CaptionTemplate(
+            id = "chewy_pink_glow",
+            name = "Candy Pop",
+            category = "Viral",
+            tagline = "Chewy · Pink glow bubble",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.BOLD_BOUNCE,
+                fontStyle = CaptionFontStyle.CHEWY,
+                fontSizeSp = 36f,
+                primaryColorHex = 0xFFFFFFFF,
+                highlightColorHex = 0xFFFF66B2,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = true,
+                textCase = CaptionTextCase.TITLE_CASE,
+                glowEnabled = true,
+                glowColorHex = 0xFFFF4D94,
+                glowRadius = 18f,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "orbitron_outline_ice",
+            name = "Holo Outline",
+            category = "Neon",
+            tagline = "Hollow sci-fi ice glow",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.NEON_OUTLINE,
+                fontStyle = CaptionFontStyle.ORBITRON_BOLD,
+                fontSizeSp = 32f,
+                primaryColorHex = 0xFF38BDF8,
+                highlightColorHex = 0xFFF472B6,
+                position = CaptionPosition.CENTER,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.UPPERCASE,
+                glowEnabled = true,
+                glowColorHex = 0xFF38BDF8,
+                glowRadius = 24f,
+                strokeEnabled = true
+            )
+        ),
+        CaptionTemplate(
+            id = "documentary_clean",
+            name = "Docu Clean",
+            category = "Aesthetic",
+            tagline = "Crisp lower subtitle strip",
+            style = CaptionStyleConfig(
+                preset = CaptionPreset.SUBTITLE_CINEMA,
+                fontStyle = CaptionFontStyle.OSWALD_BOLD,
+                fontSizeSp = 29f,
+                primaryColorHex = 0xFFF8FAFC,
+                highlightColorHex = 0xFFFFE600,
+                boxColorHex = 0xFF000000,
+                position = CaptionPosition.BOTTOM,
+                emojiEnabled = false,
+                textCase = CaptionTextCase.SENTENCE_CASE,
+                glowEnabled = false,
+                strokeEnabled = false,
+                boxOpacity = 0.65f,
+                letterSpacingEm = 0.02f
+            )
         )
     )
 }

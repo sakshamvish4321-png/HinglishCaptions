@@ -49,7 +49,17 @@ enum class CaptionFontStyle(
     BLACK_OPS("Black Ops", "BlackOpsOne-Regular.ttf", null, "Tech"),
     PRESS_START("Pixel 8-Bit", "PressStart2P-Regular.ttf", null, "Tech"),
     RUBIK_GLITCH("Glitch", "RubikGlitch-Regular.ttf", null, "Tech"),
-    MONO_TYPE("Typewriter", "JetBrainsMono-Bold.ttf", 700, "Tech")
+    MONO_TYPE("Typewriter", "JetBrainsMono-Bold.ttf", 700, "Tech"),
+    BUNGEE("Bungee 3D", "Bungee-Regular.ttf", null, "Viral"),
+    ARCHIVO_BLACK("Archivo Black", "ArchivoBlack-Regular.ttf", null, "Viral"),
+    SHRIKHAND("Shrikhand Desi", "Shrikhand-Regular.ttf", null, "Desi"),
+    CHEWY("Chewy Pop", "Chewy-Regular.ttf", null, "Playful"),
+    CREEPSTER("Creepster", "Creepster-Regular.ttf", null, "Playful"),
+    KALAM_BOLD("Kalam Notes", "Kalam-Bold.ttf", null, "Script"),
+    ABRIL_FATFACE("Abril Cinema", "AbrilFatface-Regular.ttf", null, "Editorial"),
+    CINZEL_BOLD("Cinzel Royal", "Cinzel-Bold.ttf", 700, "Editorial"),
+    ORBITRON_BOLD("Orbitron Sci-Fi", "Orbitron-Bold.ttf", 800, "Tech"),
+    SILKSCREEN("Silkscreen", "Silkscreen-Bold.ttf", null, "Tech")
 }
 
 enum class CaptionTextCase(val label: String, val badge: String) {
@@ -105,10 +115,15 @@ data class CaptionStyleConfig(
     val glowRadius: Float = 18f,
     val strokeEnabled: Boolean = true,
     val strokeColorHex: Long = 0xFF000000,
+    val shadowEnabled: Boolean = true,
+    val letterSpacingEm: Float = 0f,
+    val lineHeightMult: Float = 1.34f,
+    val boxOpacity: Float = 1.0f,
+    val maxWordsOverride: Int = 0,
     val activeTemplateId: String = ""
 ) {
     /**
-     * Guards against null fields when deserializing v1.0.0 JSON with Gson.
+     * Guards against null fields when deserializing older JSON with Gson.
      */
     @Suppress("SENSELESS_COMPARISON")
     fun sanitized(): CaptionStyleConfig {
@@ -116,7 +131,7 @@ data class CaptionStyleConfig(
         return CaptionStyleConfig(
             preset = if (preset != null) preset else CaptionPreset.BOLD_BOUNCE,
             fontStyle = if (fontStyle != null) fontStyle else CaptionFontStyle.SANS_BOLD,
-            fontSizeSp = if (fontSizeSp > 0f) fontSizeSp.coerceIn(18f, 64f) else 34f,
+            fontSizeSp = if (fontSizeSp > 0f) fontSizeSp.coerceIn(14f, 72f) else 34f,
             primaryColorHex = if (primaryColorHex != 0L) primaryColorHex else 0xFFFFFFFF,
             highlightColorHex = if (highlightColorHex != 0L) highlightColorHex else 0xFFFFE600,
             boxColorHex = if (boxColorHex != 0L) boxColorHex else 0xFFE11D48,
@@ -131,6 +146,11 @@ data class CaptionStyleConfig(
             glowRadius = if (glowRadius > 0f) glowRadius.coerceIn(4f, 40f) else 18f,
             strokeEnabled = strokeEnabled,
             strokeColorHex = if (strokeColorHex != 0L) strokeColorHex else 0xFF000000,
+            shadowEnabled = shadowEnabled,
+            letterSpacingEm = letterSpacingEm.coerceIn(-0.05f, 0.30f),
+            lineHeightMult = if (lineHeightMult > 0f) lineHeightMult.coerceIn(0.95f, 1.85f) else 1.34f,
+            boxOpacity = if (boxOpacity > 0f) boxOpacity.coerceIn(0.15f, 1.0f) else 1.0f,
+            maxWordsOverride = maxWordsOverride.coerceIn(0, 6),
             activeTemplateId = activeTemplateId.orEmpty()
         )
     }
